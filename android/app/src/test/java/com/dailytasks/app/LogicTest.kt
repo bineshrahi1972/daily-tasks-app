@@ -60,4 +60,59 @@ class LogicTest {
         val texts = vm.data.lists[0].items.map { it.text }
         assert(texts.containsAll(listOf("Milk", "Eggs", "Butter")))
     }
+
+    @Test fun duplicatesAreSkippedOrRevived() {
+        val vm = MainViewModel(ApplicationProvider.getApplicationContext())
+        val shop = vm.data.lists[0].id
+        val before = vm.data.lists[0].items.size
+        vm.addItems(shop, "bread")                       // "Bread" already there
+        vm.addItems(shop, "  BREAD. ")
+        assertEquals(before, vm.data.lists[0].items.size)
+        assert(vm.notice!!.contains("Already on the list"))
+        vm.addItems(shop, "eggs and egg and milk", split = true) // repeated in one go
+        assertEquals(before + 2, vm.data.lists[0].items.size)
+        val milk = vm.data.lists[0].items.first { it.text == "Milk" }
+        vm.toggleDone(milk.id)
+        vm.addItems(shop, "milk")                         // ticked one comes back instead of a copy
+        assertEquals(before + 2, vm.data.lists[0].items.size)
+        assertEquals(false, vm.data.lists[0].items.first { it.id == milk.id }.done)
+        vm.addInkItem(shop, com.dailytasks.app.data.InkData(listOf(floatArrayOf(1f, 1f))), "Eggs")
+        assertEquals(before + 2, vm.data.lists[0].items.size)
+        // same text in another list is fine
+        vm.addItems(vm.data.lists[1].id, "Bread")
+        assert(vm.data.lists[1].items.any { it.text == "Bread" })
+    }
+
+    @Test fun backupRoundTripWithoutKeys() {
+        val vm = MainViewModel(ApplicationProvider.getApplicationContext())
+        vm.updateSettings { it.copy(geminiKey = "SECRET-KEY-123", title = "Home") }
+        val json = com.dailytasks.app.ui.Backup.toJson(vm.data)
+        assert(!json.contains("SECRET-KEY-123"))
+        val (back, created) = com.dailytasks.app.ui.Backup.parse(json)
+        assert(created > 0)
+        assertEquals(vm.data.lists.map { it.name }, back.lists.map { it.name })
+        assertEquals("Home", back.settings.title)
+        var failed = false
+        try { com.dailytasks.app.ui.Backup.parse("{\"hello\":1}") } catch (e: Exception) { failed = true }
+        assert(failed)
+    }
+
+    @Test fun printHtmlSample() {
+        val vm = MainViewModel(ApplicationProvider.getApplicationContext())
+        val shop = vm.data.lists[0]
+        vm.updateItem(shop.items[0].id) {
+            it.copy(price = com.dailytasks.app.data.PriceInfo(com.dailytasks.app.data.PriceStatus.OK,
+                com.dailytasks.app.data.PriceOffer("Aldi", "Bakers Life White Bread 700g", 2.40)))
+        }
+        vm.updateItem(shop.items[1].id) {
+            it.copy(price = com.dailytasks.app.data.PriceInfo(com.dailytasks.app.data.PriceStatus.OK,
+                com.dailytasks.app.data.PriceOffer("Woolworths", "Olive Oil 1L", 12.99), estimated = true))
+        }
+        val wave = FloatArray(80) { i -> if (i % 2 == 0) (i / 2) * 2.4f else 14f + 7f * kotlin.math.sin((i / 2) * 0.5f) }
+        vm.addInkItem(shop.id, com.dailytasks.app.data.InkData(listOf(wave)), "tea")
+        vm.toggleDone(vm.data.lists[0].items[3].id)
+        val html = com.dailytasks.app.ui.listsToHtml(vm.data.lists, "My Lists")
+        assert(html.contains("<svg") && html.contains("Cheapest total"))
+        java.io.File("../../screens/print-sample.html").writeText(html)
+    }
 }

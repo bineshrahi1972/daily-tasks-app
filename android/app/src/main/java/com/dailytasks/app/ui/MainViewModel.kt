@@ -25,7 +25,27 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.File
 
-data class ScanLine(val text: String, val isShopping: Boolean, val selected: Boolean = true)
+data class ScanLine(
+    val text: String,
+    val isShopping: Boolean,
+    val selected: Boolean = true,
+    val duplicate: Boolean = false,
+)
+
+/** "  Eggs. " and "egg" count as the same thing. */
+fun normalizeName(text: String): String {
+    var s = text.lowercase().trim().replace(Regex("[\\s]+"), " ").trim(' ', '.', ',', '!', ';', ':', '-')
+    s = s.removePrefix("a ").removePrefix("an ").removePrefix("some ")
+    s = s.split(' ').joinToString(" ") { w ->
+        when {
+            w.length > 4 && w.endsWith("ies") -> w.dropLast(3) + "y"
+            w.length > 3 && w.endsWith("es") && (w.endsWith("oes") || w.endsWith("shes") || w.endsWith("ches") || w.endsWith("xes")) -> w.dropLast(2)
+            w.length > 3 && w.endsWith("s") && !w.endsWith("ss") -> w.dropLast(1)
+            else -> w
+        }
+    }
+    return s
+}
 
 sealed class ScanState {
     data object Reading : ScanState()
@@ -131,9 +151,54 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         d.copy(lists = d.lists.map { l -> l.copy(items = mapItem(l.items, itemId, f)) })
     }
 
+    /** Short message shown at the bottom of the screen (e.g. "Already on the list"). */
+    var notice by mutableStateOf<String?>(null)
+        private set
+    fun clearNotice() { notice = null }
+
+    /** The items a new entry would sit next to: a list's items, or a parent's sub-items. */
+    private fun siblings(listId: String, parentId: String?): List<Item> {
+        val list = data.lists.firstOrNull { it.id == listId } ?: return emptyList()
+        return if (parentId == null) list.items else findItem(parentId)?.second?.subItems ?: emptyList()
+    }
+
+    fun isDuplicate(listId: String, text: String, parentId: String? = null): Boolean {
+        val key = normalizeName(text)
+        return key.isNotEmpty() && siblings(listId, parentId).any { !it.done && normalizeName(it.text) == key }
+    }
+
+    /**
+     * Drops entries that are already on the list (or repeated in the same batch).
+     * A matching item that was ticked off is brought back instead of being added twice.
+     */
+    private fun dropDuplicates(listId: String, parentId: String?, texts: List<String>): List<String> {
+        val existing = siblings(listId, parentId)
+        val seen = HashSet<String>()
+        val skipped = ArrayList<String>()
+        val revived = ArrayList<String>()
+        val fresh = texts.filter { t ->
+            val key = normalizeName(t)
+            if (key.isEmpty()) return@filter true
+            if (!seen.add(key)) { skipped += t; return@filter false }
+            val match = existing.firstOrNull { normalizeName(it.text) == key }
+            when {
+                match == null -> true
+                match.done -> { toggleDone(match.id); revived += match.text; false }
+                else -> { skipped += match.text; false }
+            }
+        }
+        val parts = buildList {
+            if (skipped.isNotEmpty()) add("Already on the list: " + skipped.distinct().joinToString(", "))
+            if (revived.isNotEmpty()) add("Moved back up: " + revived.joinToString(", "))
+        }
+        if (parts.isNotEmpty()) notice = parts.joinToString(" • ")
+        return fresh
+    }
+
     fun addItems(listId: String, rawText: String, parentId: String? = null, split: Boolean = false) {
         val texts = if (split) splitSpoken(rawText) else listOf(rawText.trim())
-        val newItems = texts.filter { it.isNotBlank() }.map { Item(text = it.replaceFirstChar { c -> c.uppercase() }) }
+        val newItems = dropDuplicates(listId, parentId, texts.filter { it.isNotBlank() })
+            .map { Item(text = it.replaceFirstChar { c -> c.uppercase() }) }
         if (newItems.isEmpty()) return
         updateList(listId) { l ->
             if (parentId == null) {
@@ -155,6 +220,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun addInkItem(listId: String, ink: com.dailytasks.app.data.InkData, text: String, parentId: String? = null) {
+        if (text.isNotBlank() && dropDuplicates(listId, parentId, listOf(text)).isEmpty()) return
         val item = Item(text = text.trim().replaceFirstChar { it.uppercase() }, ink = ink)
         updateList(listId) { l ->
             if (parentId == null) l.copy(items = insertActive(l.items, item))
@@ -285,8 +351,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     source = "Read on the phone. Add a Gemini key in Settings for much better handwriting reading."
                     readWithMlKit(bmp).map { ScanLine(it, defaultShop) }
                 }
-                if (lines.isEmpty()) ScanState.Failed("No list found in the photo. Try a closer, brighter photo.")
-                else ScanState.Ready(lines, source)
+                // repeated lines in the photo, or things already on the target list, start unticked
+                val seen = HashSet<String>()
+                val checked = lines.map { line ->
+                    val key = normalizeName(line.text)
+                    val target = targetFor(line.isShopping)
+                    val dup = !seen.add(key) || (target != null && isDuplicate(target.id, line.text))
+                    line.copy(selected = !dup, duplicate = dup)
+                }
+                if (checked.isEmpty()) ScanState.Failed("No list found in the photo. Try a closer, brighter photo.")
+                else ScanState.Ready(checked, source)
             } catch (e: Exception) {
                 ScanState.Failed(e.message ?: "Scan failed")
             }
@@ -346,6 +420,77 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }.getOrNull()
+
+    // ---------------- backup ----------------
+
+    fun saveBackupTo(uri: Uri) {
+        val json = Backup.toJson(data)
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    getApplication<Application>().contentResolver.openOutputStream(uri, "wt")!!.use { it.write(json.toByteArray()) }
+                }.isSuccess
+            }
+            notice = if (ok) "Backup saved" else "Couldn't save the backup"
+        }
+    }
+
+    /** Writes a backup file into the app's share folder and returns a link other apps can open. */
+    fun backupFileForSharing(): Uri {
+        val ctx = getApplication<Application>()
+        val dir = File(ctx.cacheDir, "backup").apply { mkdirs() }
+        dir.listFiles()?.forEach { it.delete() }
+        val f = File(dir, Backup.fileName())
+        f.writeText(Backup.toJson(data))
+        return androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
+    }
+
+    /** A backup that was opened and is waiting for the user to confirm the restore. */
+    var pendingRestore by mutableStateOf<Pair<AppData, String>?>(null)
+        private set
+
+    fun openBackup(uri: Uri) {
+        viewModelScope.launch {
+            pendingRestore = try {
+                val text = withContext(Dispatchers.IO) {
+                    getApplication<Application>().contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() }
+                }
+                val (backup, created) = Backup.parse(text)
+                backup to Backup.summary(backup, created)
+            } catch (e: Exception) {
+                notice = "This file isn't a Daily Lists backup"
+                null
+            }
+        }
+    }
+
+    fun cancelRestore() { pendingRestore = null }
+
+    fun confirmRestore() {
+        val backup = pendingRestore?.first ?: return
+        pendingRestore = null
+        // keep a copy of what we had, just in case
+        val ctx = getApplication<Application>()
+        val safety = Backup.toJson(data)
+        viewModelScope.launch(Dispatchers.IO) { File(ctx.filesDir, "before-restore.json").writeText(safety) }
+        update { d ->
+            d.copy(
+                lists = backup.lists,
+                currentPage = 0,
+                settings = d.settings.copy(
+                    title = backup.settings.title,
+                    rowHeight = backup.settings.rowHeight,
+                    textSize = backup.settings.textSize,
+                    fillColor = backup.settings.fillColor,
+                    darkMode = backup.settings.darkMode,
+                    stores = backup.settings.stores,
+                    extraStores = backup.settings.extraStores,
+                    location = backup.settings.location,
+                ),
+            )
+        }
+        notice = "Backup restored"
+    }
 
     // ---------------- settings ----------------
 

@@ -157,6 +157,7 @@ fun BoardScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
             }
             PageDots(count = data.lists.size, current = pagerState.currentPage)
         }
+        NoticeBar(vm.notice, onDone = { vm.clearNotice() }, modifier = Modifier.align(Alignment.BottomCenter))
     }
 
     if (showAddList) {
@@ -345,6 +346,8 @@ private fun ListColumn(
                         DropdownMenuItem(text = { Text("Find prices for all items") },
                             onClick = { menuOpen = false; vm.refreshAllPrices(list.id) })
                     }
+                    DropdownMenuItem(text = { Text("Print / save as PDF") },
+                        onClick = { menuOpen = false; printLists(context, listOf(list), list.name) })
                     DropdownMenuItem(
                         text = { Text(if (list.showCompleted) "Hide completed" else "Show completed") },
                         onClick = { menuOpen = false; vm.toggleShowCompleted(list.id) })
@@ -704,5 +707,28 @@ fun ItemRow(
                 }
             }
         }
+    }
+}
+
+
+/** Small message at the bottom, e.g. "Already on the list: Milk". Disappears by itself. */
+@Composable
+fun NoticeBar(text: String?, onDone: () -> Unit, modifier: Modifier = Modifier) {
+    LaunchedEffect(text) {
+        if (text != null) { kotlinx.coroutines.delay(3200); onDone() }
+    }
+    AnimatedVisibility(visible = text != null, modifier = modifier) {
+        Text(
+            text ?: "",
+            color = Color.White,
+            fontSize = 14.sp,
+            modifier = Modifier
+                .navigationBarsPadding()
+                .padding(16.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color(0xEE1E2430))
+                .clickable(onClick = onDone)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+        )
     }
 }

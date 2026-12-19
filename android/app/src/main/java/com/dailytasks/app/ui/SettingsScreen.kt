@@ -28,6 +28,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Print
+import androidx.compose.material.icons.outlined.Restore
+import androidx.compose.material.icons.outlined.Save
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.FilterChip
@@ -70,6 +74,15 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
         if (uri != null) vm.setBackground(uri)
     }
 
+    vm.pendingRestore?.let { (_, summary) ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { vm.cancelRestore() },
+            title = { Text("Restore backup?") },
+            text = { Text("$summary\n\nThis replaces the lists you have now. (A copy of your current lists is kept on the phone.)") },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { vm.confirmRestore() }) { Text("Restore") } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { vm.cancelRestore() }) { Text("Cancel") } },
+        )
+    }
     Box(Modifier.fillMaxSize()) {
         AppBackground(s.backgroundPath, s.backgroundDim + if (LocalPalette.current.dark) 0.25f else 0f)
         Column(Modifier.fillMaxSize().imePadding()) {
@@ -206,6 +219,44 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                     )
                 }
 
+                Card("Backup & print") {
+                    val ctx = androidx.compose.ui.platform.LocalContext.current
+                    val saveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+                        if (uri != null) vm.saveBackupTo(uri)
+                    }
+                    val openLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                        if (uri != null) vm.openBackup(uri)
+                    }
+                    Text(
+                        "A backup holds all your lists, sub-items, colours and handwriting. Your API keys are never put in a backup.",
+                        fontSize = 13.sp, color = Muted,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        FilledTonalButton(onClick = { saveLauncher.launch(Backup.fileName()) }) {
+                            Icon(Icons.Outlined.Save, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Save backup")
+                        }
+                        FilledTonalButton(onClick = {
+                            val uri = vm.backupFileForSharing()
+                            val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                type = "application/json"
+                                putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                                putExtra(android.content.Intent.EXTRA_SUBJECT, "Daily Lists backup")
+                                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            ctx.startActivity(android.content.Intent.createChooser(send, "Send backup to…"))
+                        }) {
+                            Icon(Icons.Outlined.Share, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Send backup")
+                        }
+                        OutlinedButton(onClick = { openLauncher.launch(arrayOf("application/json", "application/octet-stream", "text/plain", "*/*")) }) {
+                            Icon(Icons.Outlined.Restore, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Restore")
+                        }
+                        OutlinedButton(onClick = { printLists(ctx, vm.data.lists, vm.data.settings.title) }) {
+                            Icon(Icons.Outlined.Print, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Print all lists")
+                        }
+                    }
+                }
+
                 Card("Voice") {
                     SwitchRow("Split voice input into several items (\"milk and eggs\" → 2 items)", s.splitVoice) { v ->
                         vm.updateSettings { it.copy(splitVoice = v) }
@@ -220,6 +271,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                 )
             }
         }
+        NoticeBar(vm.notice, onDone = { vm.clearNotice() }, modifier = Modifier.align(Alignment.BottomCenter))
     }
 }
 

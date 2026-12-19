@@ -207,5 +207,9 @@ private fun ScanLineRow(line: ScanLine, target: String, onChange: (ScanLine) -> 
             Icon(if (line.isShopping) Icons.Outlined.ShoppingCart else Icons.Outlined.Checklist, null, tint = c, modifier = Modifier.size(13.dp))
             Text(target.ifBlank { if (line.isShopping) "Shop" else "Task" }, fontSize = 11.sp, color = c, maxLines = 1)
         }
+        if (line.duplicate) {
+            Spacer(Modifier.width(6.dp))
+            Text("already listed", fontSize = 10.sp, color = p.muted)
+        }
     }
 }

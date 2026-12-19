@@ -26,8 +26,8 @@ android {
         applicationId = "com.dailytasks.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
         buildConfigField("String", "DEFAULT_GEMINI_KEY", "\"" + secretProps.getProperty("geminiKey", "") + "\"")
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
