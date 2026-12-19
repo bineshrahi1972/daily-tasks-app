@@ -59,6 +59,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -68,6 +69,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -88,6 +91,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.dailytasks.app.data.ColorStyle
 import com.dailytasks.app.data.Item
 import com.dailytasks.app.data.ListType
 import com.dailytasks.app.data.Settings
@@ -111,6 +115,7 @@ fun BoardScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
                 settings.title, dark = dark,
                 onToggleDark = { vm.updateSettings { it.copy(darkMode = !dark) } },
                 onAddList = { showAddList = true }, onSettings = onOpenSettings,
+                onBin = { vm.binOpen = true }, binCount = data.bin.size,
             )
 
             val pagerState = rememberPagerState(
@@ -154,7 +159,11 @@ fun BoardScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
             }
             PageDots(count = data.lists.size, current = pagerState.currentPage)
         }
-        NoticeBar(vm.notice, onDone = { vm.clearNotice() }, modifier = Modifier.align(Alignment.BottomCenter))
+        NoticeBar(
+            vm.notice, onDone = { vm.clearNotice() }, modifier = Modifier.align(Alignment.BottomCenter),
+            actionLabel = if (vm.notice != null && vm.notice == vm.undoMessage) "Undo" else null,
+            onAction = { vm.undoDelete() },
+        )
     }
 
     if (showAddList) {
@@ -176,10 +185,11 @@ fun BoardScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
         else ItemEditSheet(vm = vm, itemId = id, onDismiss = { editItemId = null })
     }
     if (vm.scan != null) ScanReviewSheet(vm)
+    if (vm.binOpen) RecycleBinSheet(vm) { vm.binOpen = false }
 }
 
 @Composable
-private fun TopBar(title: String, dark: Boolean, onToggleDark: () -> Unit, onAddList: () -> Unit, onSettings: () -> Unit) {
+private fun TopBar(title: String, dark: Boolean, onToggleDark: () -> Unit, onAddList: () -> Unit, onSettings: () -> Unit, onBin: () -> Unit = {}, binCount: Int = 0) {
     Box(
         Modifier
             .fillMaxWidth()
@@ -205,6 +215,14 @@ private fun TopBar(title: String, dark: Boolean, onToggleDark: () -> Unit, onAdd
                     if (dark) "Day mode" else "Night mode",
                     tint = Color.White, modifier = Modifier.size(20.dp),
                 )
+            }
+            IconButton(onClick = onBin) {
+                Box {
+                    Icon(Icons.Outlined.DeleteOutline, "Recycle bin", tint = Color.White, modifier = Modifier.size(21.dp))
+                    if (binCount > 0) Box(
+                        Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-2).dp).size(7.dp).clip(CircleShape).background(Color(0xFFFF8A65))
+                    )
+                }
             }
             IconButton(onClick = onAddList) {
                 Icon(Icons.Outlined.Add, "New list", tint = Color.White, modifier = Modifier.size(22.dp))
@@ -332,8 +350,6 @@ private fun ListColumn(
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(text = { Text("Edit list…") }, onClick = { menuOpen = false; renameOpen = true })
-                    if (list.type == ListType.SHOPPING) {
-                    }
                     DropdownMenuItem(text = { Text("Print / save as PDF") },
                         onClick = { menuOpen = false; printLists(context, listOf(list), list.name) })
                     DropdownMenuItem(
@@ -343,6 +359,7 @@ private fun ListColumn(
                         onClick = { menuOpen = false; vm.clearCompleted(list.id) })
                     DropdownMenuItem(text = { Text("Move list left") }, onClick = { menuOpen = false; vm.moveList(list.id, -1) })
                     DropdownMenuItem(text = { Text("Move list right") }, onClick = { menuOpen = false; vm.moveList(list.id, 1) })
+                    DropdownMenuItem(text = { Text("Recycle bin…") }, onClick = { menuOpen = false; vm.binOpen = true })
                     DropdownMenuItem(text = { Text("Delete list", color = Color(0xFFD32F2F)) },
                         onClick = { menuOpen = false; vm.deleteList(list.id) })
                 }
@@ -543,7 +560,7 @@ private fun ItemBlock(
             onClick = { onEdit(item.id) },
             onExpand = { vm.updateItem(item.id) { it.copy(expanded = !it.expanded) } },
             modifier = modifier,
-            fillColor = settings.fillColor,
+            style = settings.colorStyle,
         )
         AnimatedVisibility(visible = item.expanded && item.subItems.isNotEmpty() && !dragging) {
             Column(
@@ -561,13 +578,17 @@ private fun ItemBlock(
                         onToggle = { vm.toggleDone(sub.id) },
                         onClick = { onEdit(item.id) },
                         onExpand = {},
-                        fillColor = settings.fillColor,
+                        style = settings.colorStyle,
                     )
                 }
             }
         }
     }
 }
+
+/** Outline style: thick coloured edge on the left, a clearly visible border elsewhere. */
+val OUTLINE_LEFT = 7.dp
+val OUTLINE_WIDTH = 2.dp
 
 @Composable
 fun ItemRow(
@@ -581,20 +602,25 @@ fun ItemRow(
     onClick: () -> Unit,
     onExpand: () -> Unit,
     modifier: Modifier = Modifier,
-    fillColor: Boolean = true,
+    style: ColorStyle = ColorStyle.FILL,
 ) {
     val userColor = item.color?.let { Color(it) }
     val pal = LocalPalette.current
+    val fillColor = style == ColorStyle.FILL
+    // pale colours are made stronger so a border, stripe or circle in that colour stays visible
+    val strong = userColor?.strongColor()?.let { if (item.done) it.copy(alpha = 0.5f) else it }
     val baseBg = if (fillColor && userColor != null) userColor else pal.row
     val bg = if (item.done) lerp(baseBg, pal.card.copy(alpha = 1f), 0.45f) else baseBg
     val fg = baseBg.contentColor()
     val checkColor = when {
         userColor == null -> if (item.done) accent else pal.check
         fillColor -> fg
-        else -> userColor
+        else -> strong!!
     }
+    val outline = style == ColorStyle.OUTLINE && strong != null
+    val corner = if (indent) 8.dp else 10.dp
     Surface(
-        shape = RoundedCornerShape(if (indent) 8.dp else 10.dp),
+        shape = RoundedCornerShape(corner),
         color = bg,
         shadowElevation = if (item.done) 0.dp else elevation,
         modifier = modifier.fillMaxWidth(),
@@ -602,13 +628,27 @@ fun ItemRow(
         Row(
             Modifier
                 .then(
-                    if (!fillColor && userColor != null) Modifier.drawBehind {
-                        drawRect(userColor, size = androidx.compose.ui.geometry.Size(4.dp.toPx(), size.height))
-                    } else Modifier
+                    when {
+                        outline -> Modifier.drawBehind {
+                            val w = OUTLINE_WIDTH.toPx()
+                            drawRoundRect(
+                                strong!!,
+                                topLeft = androidx.compose.ui.geometry.Offset(w / 2, w / 2),
+                                size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w),
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(corner.toPx() - w / 2),
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(w),
+                            )
+                            drawRect(strong, size = androidx.compose.ui.geometry.Size(OUTLINE_LEFT.toPx(), size.height))
+                        }
+                        style == ColorStyle.STRIPE && strong != null -> Modifier.drawBehind {
+                            drawRect(strong, size = androidx.compose.ui.geometry.Size(4.dp.toPx(), size.height))
+                        }
+                        else -> Modifier
+                    }
                 )
                 .clickable(onClick = onClick)
                 .heightIn(min = height.dp)
-                .padding(start = 4.dp, end = 10.dp),
+                .padding(start = if (outline) OUTLINE_LEFT + 2.dp else 4.dp, end = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ThinCheck(
@@ -663,22 +703,32 @@ fun ItemRow(
 
 /** Small message at the bottom, e.g. "Already on the list: Milk". Disappears by itself. */
 @Composable
-fun NoticeBar(text: String?, onDone: () -> Unit, modifier: Modifier = Modifier) {
+fun NoticeBar(
+    text: String?,
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier,
+    actionLabel: String? = null,
+    onAction: () -> Unit = {},
+) {
     LaunchedEffect(text) {
-        if (text != null) { kotlinx.coroutines.delay(3200); onDone() }
+        if (text != null) { kotlinx.coroutines.delay(if (actionLabel != null) 6000 else 3200); onDone() }
     }
     AnimatedVisibility(visible = text != null, modifier = modifier) {
-        Text(
-            text ?: "",
-            color = Color.White,
-            fontSize = 14.sp,
-            modifier = Modifier
+        Row(
+            Modifier
                 .navigationBarsPadding()
                 .padding(16.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(Color(0xEE1E2430))
                 .clickable(onClick = onDone)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-        )
+                .padding(start = 16.dp, end = if (actionLabel != null) 4.dp else 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(text ?: "", color = Color.White, fontSize = 14.sp,
+                modifier = Modifier.padding(vertical = 12.dp).weight(1f, fill = false))
+            if (actionLabel != null) {
+                TextButton(onClick = onAction) { Text(actionLabel, color = Color(0xFF8AB4FF), fontWeight = FontWeight.SemiBold) }
+            }
+        }
     }
 }

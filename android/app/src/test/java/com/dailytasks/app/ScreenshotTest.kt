@@ -108,4 +108,29 @@ class ScreenshotTest {
         compose.onNodeWithText("Restore from Drive").performScrollTo()
         compose.onRoot().captureRoboImage("../../screens/settings-drive.png")
     }
+
+    @Test fun outlineStyle() {
+        val vm = sampleVm()
+        val shop = vm.data.lists[0]
+        listOf("Onion" to 0xFFEF5350L, "Petrol" to 0xFF66BB6AL, "Bread" to 0xFFFFCA28L).forEach { (t, c) ->
+            vm.updateItem(shop.items.first { it.text == t }.id) { it.copy(color = c) }
+        }
+        vm.updateSettings { it.copy(colorStyle = com.dailytasks.app.data.ColorStyle.OUTLINE) }
+        compose.setContent { AppTheme { BoardScreen(vm) {} } }
+        compose.onRoot().captureRoboImage("../../screens/outline.png")
+    }
+
+    @Test fun recycleBin() {
+        val vm = sampleVm()
+        vm.emptyBin()
+        val shop = vm.data.lists[0]
+        vm.deleteItem(shop.items.first { it.text == "Onion" }.id)
+        vm.deleteItem(shop.items.first { it.text == "Olive oil" }.id)
+        vm.deleteItem(vm.data.lists[1].items.first { it.text == "Pay bills" }.subItems[0].id)
+        vm.clearNotice()
+        vm.binOpen = true
+        compose.setContent { AppTheme { BoardScreen(vm) {} } }
+        compose.waitForIdle()
+        captureScreenRoboImage("../../screens/recycle-bin.png")
+    }
 }

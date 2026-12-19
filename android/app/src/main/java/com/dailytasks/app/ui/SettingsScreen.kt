@@ -56,6 +56,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.material.icons.outlined.DeleteOutline
+import com.dailytasks.app.data.BIN_DAYS
+import com.dailytasks.app.data.ColorStyle
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -145,17 +148,33 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                     LabeledSlider("Text size", s.textSize.toFloat(), 11f..20f, "${s.textSize} sp") { v ->
                         vm.updateSettings { it.copy(textSize = v.toInt()) }
                     }
-                    SwitchRow("Fill the whole row with its colour (off = coloured circle and stripe only)", s.fillColor) { v ->
-                        vm.updateSettings { it.copy(fillColor = v) }
+                    SectionLabel("Item colour style")
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                        val styles = ColorStyle.entries
+                        styles.forEachIndexed { i, st ->
+                            SegmentedButton(
+                                selected = s.colorStyle == st,
+                                onClick = { vm.updateSettings { it.copy(colorStyle = st) } },
+                                shape = SegmentedButtonDefaults.itemShape(i, styles.size),
+                            ) { Text(st.label) }
+                        }
                     }
+                    Text(
+                        when (s.colorStyle) {
+                            ColorStyle.FILL -> "The colour fills the whole row."
+                            ColorStyle.OUTLINE -> "A coloured border around the row, thick on the left."
+                            ColorStyle.STRIPE -> "Just a coloured circle and a thin stripe."
+                        },
+                        fontSize = 12.sp, color = Muted, modifier = Modifier.padding(top = 4.dp),
+                    )
                     SectionLabel("Preview")
                     Column(
                         Modifier.clip(RoundedCornerShape(12.dp)).background(CardSurface).padding(8.dp),
                         verticalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
-                        listOf(Item(text = "Bread"), Item(text = "Olive oil", color = 0xFFFFF9C4)).forEach {
+                        listOf(Item(text = "Bread"), Item(text = "Olive oil", color = 0xFFFFF9C4), Item(text = "Coffee", color = 0xFF42A5F5)).forEach {
                             ItemRow(it, Accent, s.rowHeight, s.textSize.toFloat(), 0.6.dp, false, {}, {}, {},
-                                fillColor = s.fillColor)
+                                style = s.colorStyle)
                         }
                     }
                 }
@@ -260,6 +279,18 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                     }
                 }
 
+                Card("Recycle bin") {
+                    Text(
+                        "Deleted items and lists are kept for $BIN_DAYS days, so you can put them back.",
+                        fontSize = 13.sp, color = Muted,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    FilledTonalButton(onClick = { vm.binOpen = true }) {
+                        Icon(Icons.Outlined.DeleteOutline, null, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+                        Text(if (vm.data.bin.isEmpty()) "Open Recycle bin" else "Open Recycle bin (${vm.data.bin.size})")
+                    }
+                }
+
                 Card("Voice") {
                     SwitchRow("Split voice input into several items (\"milk and eggs\" → 2 items)", s.splitVoice) { v ->
                         vm.updateSettings { it.copy(splitVoice = v) }
@@ -276,6 +307,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
         }
         NoticeBar(vm.notice, onDone = { vm.clearNotice() }, modifier = Modifier.align(Alignment.BottomCenter))
     }
+    if (vm.binOpen) RecycleBinSheet(vm) { vm.binOpen = false }
 }
 
 @Composable

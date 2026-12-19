@@ -410,3 +410,20 @@ fun Dot(color: Color, size: Dp = 10.dp) {
 fun RowSpaced(content: @Composable () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) { content() }
 }
+
+
+/**
+ * A stronger version of a (possibly pale) colour, used where the colour is only a line or a dot:
+ * pastel yellow becomes gold, light blue becomes a clear blue. Strong colours stay as they are.
+ */
+fun Color.strongColor(): Color {
+    val hsv = FloatArray(3)
+    android.graphics.Color.colorToHSV(this.toArgb(), hsv)
+    if (hsv[1] < 0.08f) {
+        hsv[2] = hsv[2].coerceAtMost(0.62f) // white / grey -> mid grey
+    } else {
+        hsv[1] = hsv[1].coerceAtLeast(0.65f)
+        hsv[2] = hsv[2].coerceAtMost(0.86f)
+    }
+    return Color(android.graphics.Color.HSVToColor(hsv))
+}

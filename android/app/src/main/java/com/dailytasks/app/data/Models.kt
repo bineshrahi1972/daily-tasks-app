@@ -6,6 +6,9 @@ fun newId(): String = UUID.randomUUID().toString()
 
 enum class ListType { SHOPPING, TASKS }
 
+/** How an item's colour is shown: fill the row, a coloured outline (thick on the left), or circle + thin stripe. */
+enum class ColorStyle(val label: String) { FILL("Fill"), OUTLINE("Outline"), STRIPE("Stripe") }
+
 /** Handwriting: each stroke is x0,y0,x1,y1,... in dp. */
 class InkData(val strokes: List<FloatArray>) {
     val isEmpty get() = strokes.isEmpty()
@@ -43,8 +46,7 @@ data class Settings(
     val backgroundPath: String? = null,
     val backgroundDim: Float = 0.15f,
     val splitVoice: Boolean = true,
-    /** true = colour fills the whole row, false = coloured circle + side stripe */
-    val fillColor: Boolean = true,
+    val colorStyle: ColorStyle = ColorStyle.FILL,
     /** null = follow the phone, true = night, false = day */
     val darkMode: Boolean? = null,
     /** Backup file the user picked (normally in Google Drive) through Android's file picker. */
@@ -54,10 +56,32 @@ data class Settings(
     val driveLast: Long = 0L,
 )
 
+/**
+ * Something deleted, kept in the Recycle bin so it can be put back.
+ * Either [item] (with where it came from) or a whole [list] is set.
+ */
+data class BinEntry(
+    val id: String = newId(),
+    val deletedAt: Long = System.currentTimeMillis(),
+    val listId: String,
+    val listName: String,
+    val listType: ListType,
+    val parentId: String? = null,
+    val index: Int = 0,
+    val item: Item? = null,
+    val list: TaskList? = null,
+) {
+    val title: String get() = list?.name ?: item?.text.orEmpty()
+}
+
+const val BIN_DAYS = 30
+const val BIN_MAX = 300
+
 data class AppData(
     val lists: List<TaskList>,
     val settings: Settings = Settings(),
     val currentPage: Int = 0,
+    val bin: List<BinEntry> = emptyList(),
 )
 
 fun defaultData(): AppData = AppData(

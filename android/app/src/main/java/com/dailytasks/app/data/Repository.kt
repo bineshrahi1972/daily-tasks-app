@@ -91,7 +91,8 @@ private fun settingsToJson(s: Settings) = JSONObject().apply {
     put("backgroundPath", s.backgroundPath ?: JSONObject.NULL)
     put("backgroundDim", s.backgroundDim.toDouble())
     put("splitVoice", s.splitVoice)
-    put("fillColor", s.fillColor)
+    put("colorStyle", s.colorStyle.name)
+    put("fillColor", s.colorStyle == ColorStyle.FILL) // read by older versions
     put("darkMode", s.darkMode ?: JSONObject.NULL)
     put("driveUri", s.driveUri ?: JSONObject.NULL)
     put("driveName", s.driveName)
@@ -113,7 +114,9 @@ private fun settingsFromJson(j: JSONObject): Settings {
         backgroundPath = j.optStr("backgroundPath").ifEmpty { null },
         backgroundDim = j.optDouble("backgroundDim", d.backgroundDim.toDouble()).toFloat(),
         splitVoice = j.optBoolean("splitVoice", d.splitVoice),
-        fillColor = j.optBoolean("fillColor", d.fillColor),
+        colorStyle = runCatching { ColorStyle.valueOf(j.optStr("colorStyle")) }.getOrElse {
+            if (j.optBoolean("fillColor", true)) ColorStyle.FILL else ColorStyle.STRIPE
+        },
         darkMode = if (j.has("darkMode") && !j.isNull("darkMode")) j.getBoolean("darkMode") else null,
         driveUri = j.optStr("driveUri").ifEmpty { null },
         driveName = j.optStr("driveName"),
@@ -127,7 +130,36 @@ fun appToJson(a: AppData) = JSONObject().apply {
     put("lists", JSONArray().apply { a.lists.forEach { put(listToJson(it)) } })
     put("settings", settingsToJson(a.settings))
     put("currentPage", a.currentPage)
+    put("bin", JSONArray().apply { a.bin.forEach { put(binToJson(it)) } })
 }
+
+private fun binToJson(b: BinEntry) = JSONObject().apply {
+    put("id", b.id); put("deletedAt", b.deletedAt)
+    put("listId", b.listId); put("listName", b.listName); put("listType", b.listType.name)
+    put("parentId", b.parentId ?: JSONObject.NULL); put("index", b.index)
+    put("item", b.item?.let { itemToJson(it) } ?: JSONObject.NULL)
+    put("list", b.list?.let { listToJson(it) } ?: JSONObject.NULL)
+}
+
+private fun binFromJson(j: JSONObject): BinEntry? {
+    val item = j.optJSONObject("item")?.let { itemFromJson(it) }
+    val list = j.optJSONObject("list")?.let { listFromJson(it) }
+    if (item == null && list == null) return null
+    return BinEntry(
+        id = j.optStr("id", newId()),
+        deletedAt = j.optLong("deletedAt", System.currentTimeMillis()),
+        listId = j.optStr("listId"),
+        listName = j.optStr("listName", "List"),
+        listType = runCatching { ListType.valueOf(j.optStr("listType")) }.getOrDefault(ListType.TASKS),
+        parentId = j.optStr("parentId").ifEmpty { null },
+        index = j.optInt("index"),
+        item = item, list = list,
+    )
+}
+
+/** Drops bin entries older than [BIN_DAYS] days and keeps at most [BIN_MAX]. */
+fun pruneBin(bin: List<BinEntry>, now: Long = System.currentTimeMillis()): List<BinEntry> =
+    bin.filter { now - it.deletedAt < BIN_DAYS * 86_400_000L }.sortedByDescending { it.deletedAt }.take(BIN_MAX)
 
 fun appFromJson(j: JSONObject): AppData {
     val lists = j.optJSONArray("lists")
@@ -135,5 +167,6 @@ fun appFromJson(j: JSONObject): AppData {
         lists = (0 until (lists?.length() ?: 0)).map { listFromJson(lists!!.getJSONObject(it)) },
         settings = j.optJSONObject("settings")?.let { settingsFromJson(it) } ?: Settings(),
         currentPage = j.optInt("currentPage"),
+        bin = pruneBin(j.optJSONArray("bin")?.let { a -> (0 until a.length()).mapNotNull { binFromJson(a.getJSONObject(it)) } } ?: emptyList()),
     )
 }

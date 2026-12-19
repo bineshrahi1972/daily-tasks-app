@@ -9,6 +9,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.dailytasks.app.ai.ListReader
 import com.dailytasks.app.data.AppData
+import com.dailytasks.app.data.BinEntry
+import com.dailytasks.app.data.newId
+import com.dailytasks.app.data.pruneBin
 import com.dailytasks.app.data.Item
 import com.dailytasks.app.data.ListType
 import com.dailytasks.app.data.Repository
@@ -100,14 +103,100 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setListColor(listId: String, color: Long?) = updateList(listId) { it.copy(color = color) }
     fun setListType(listId: String, type: ListType) = updateList(listId) { it.copy(type = type) }
     fun toggleShowCompleted(listId: String) = updateList(listId) { it.copy(showCompleted = !it.showCompleted) }
-    fun clearCompleted(listId: String) = updateList(listId) { l ->
-        l.copy(items = l.items.filter { !it.done }.map { it.copy(subItems = it.subItems.filter { s -> !s.done }) })
+    fun clearCompleted(listId: String) {
+        val l = data.lists.firstOrNull { it.id == listId } ?: return
+        val entries = mutableListOf<BinEntry>()
+        l.items.forEachIndexed { i, it ->
+            if (it.done) entries += BinEntry(listId = l.id, listName = l.name, listType = l.type, index = i, item = it)
+            else it.subItems.forEachIndexed { k, sub ->
+                if (sub.done) entries += BinEntry(listId = l.id, listName = l.name, listType = l.type, parentId = it.id, index = k, item = sub)
+            }
+        }
+        if (entries.isEmpty()) return
+        update { d ->
+            d.copy(
+                lists = d.lists.map { x ->
+                    if (x.id != listId) x
+                    else x.copy(items = x.items.filter { !it.done }.map { it.copy(subItems = it.subItems.filter { s -> !s.done }) })
+                },
+                bin = pruneBin(entries.reversed() + d.bin),
+            )
+        }
+        movedToBin(entries, "${entries.size} completed item${if (entries.size == 1) "" else "s"} moved to the Recycle bin")
     }
 
-    fun deleteList(listId: String) = update { d ->
-        val lists = d.lists.filter { it.id != listId }
-        d.copy(lists = lists, currentPage = d.currentPage.coerceAtMost((lists.size - 1).coerceAtLeast(0)))
+    fun deleteList(listId: String) {
+        val i = data.lists.indexOfFirst { it.id == listId }
+        if (i < 0) return
+        val l = data.lists[i]
+        val entry = BinEntry(listId = l.id, listName = l.name, listType = l.type, index = i, list = l)
+        update { d ->
+            val lists = d.lists.filter { it.id != listId }
+            d.copy(lists = lists, currentPage = d.currentPage.coerceAtMost((lists.size - 1).coerceAtLeast(0)),
+                bin = pruneBin(listOf(entry) + d.bin))
+        }
+        movedToBin(listOf(entry), "\"${l.name}\" moved to the Recycle bin")
     }
+
+    // ---------------- recycle bin ----------------
+
+    var binOpen by mutableStateOf(false)
+
+    /** Bin entries the last delete created, for the Undo button. */
+    var undoIds by mutableStateOf<List<String>>(emptyList())
+        private set
+
+    /** The notice the Undo button belongs to (other notices show no Undo). */
+    var undoMessage by mutableStateOf<String?>(null)
+        private set
+
+    private fun movedToBin(entries: List<BinEntry>, message: String) {
+        undoIds = entries.map { it.id }
+        undoMessage = message
+        notice = message
+    }
+
+    fun undoDelete() {
+        val ids = undoIds
+        undoIds = emptyList(); notice = null
+        ids.forEach { restoreFromBin(it, quiet = true) }
+    }
+
+    fun restoreFromBin(entryId: String, quiet: Boolean = false) {
+        val e = data.bin.firstOrNull { it.id == entryId } ?: return
+        update { d -> restoreEntry(d, e).copy(bin = d.bin.filter { it.id != entryId }) }
+        if (!quiet) notice = "Restored \"${e.title.ifBlank { "handwritten item" }}\" to ${e.list?.name ?: data.lists.firstOrNull { l -> l.id == e.listId }?.name ?: e.listName}"
+    }
+
+    private fun restoreEntry(d: AppData, e: BinEntry): AppData {
+        val lists = d.lists.toMutableList()
+        e.list?.let { l ->
+            val restored = if (lists.any { it.id == l.id }) l.copy(id = newId()) else l
+            lists.add(e.index.coerceIn(0, lists.size), restored)
+            return d.copy(lists = lists, currentPage = lists.indexOf(restored))
+        }
+        val item = e.item ?: return d
+        var li = lists.indexOfFirst { it.id == e.listId }
+        if (li < 0) li = lists.indexOfFirst { it.name == e.listName && it.type == e.listType }
+        if (li < 0) { lists += TaskList(id = e.listId, name = e.listName, type = e.listType); li = lists.size - 1 }
+        val target = lists[li]
+        val parentIdx = e.parentId?.let { pid -> target.items.indexOfFirst { it.id == pid } } ?: -1
+        val newItems = if (parentIdx >= 0) {
+            target.items.toMutableList().apply {
+                val p = this[parentIdx]
+                val subs = p.subItems.toMutableList().apply { add(e.index.coerceIn(0, size), item) }
+                this[parentIdx] = p.copy(subItems = subs.filter { !it.done } + subs.filter { it.done }, expanded = true)
+            }
+        } else {
+            val all = target.items.toMutableList().apply { add(e.index.coerceIn(0, size), item) }
+            all.filter { !it.done } + all.filter { it.done }
+        }
+        lists[li] = target.copy(items = newItems)
+        return d.copy(lists = lists)
+    }
+
+    fun deleteForever(entryId: String) = update { d -> d.copy(bin = d.bin.filter { it.id != entryId }) }
+    fun emptyBin() = update { d -> d.copy(bin = emptyList()) }
 
     fun moveList(listId: String, delta: Int) = update { d ->
         val i = d.lists.indexOfFirst { it.id == listId }
@@ -158,7 +247,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Short message shown at the bottom of the screen (e.g. "Already on the list"). */
     var notice by mutableStateOf<String?>(null)
         private set
-    fun clearNotice() { notice = null }
+    fun clearNotice() { notice = null; undoIds = emptyList(); undoMessage = null }
 
     /** The items a new entry would sit next to: a list's items, or a parent's sub-items. */
     private fun siblings(listId: String, parentId: String?): List<Item> {
@@ -252,8 +341,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         d.copy(lists = d.lists.map { l -> toggleIn(l.items)?.let { l.copy(items = it) } ?: l })
     }
 
-    fun deleteItem(itemId: String) = update { d ->
-        d.copy(lists = d.lists.map { l -> l.copy(items = removeItem(l.items, itemId)) })
+    fun deleteItem(itemId: String) {
+        var entry: BinEntry? = null
+        for (l in data.lists) {
+            l.items.forEachIndexed { i, it ->
+                if (it.id == itemId) entry = BinEntry(listId = l.id, listName = l.name, listType = l.type, index = i, item = it)
+                it.subItems.forEachIndexed { k, sub ->
+                    if (sub.id == itemId) entry = BinEntry(listId = l.id, listName = l.name, listType = l.type, parentId = it.id, index = k, item = sub)
+                }
+            }
+        }
+        val e = entry
+        update { d ->
+            d.copy(
+                lists = d.lists.map { l -> l.copy(items = removeItem(l.items, itemId)) },
+                bin = if (e != null) pruneBin(listOf(e) + d.bin) else d.bin,
+            )
+        }
+        if (e != null) movedToBin(listOf(e), "\"${e.title.ifBlank { "Handwritten item" }}\" moved to the Recycle bin")
     }
 
     /** Drag & drop among the active (not completed) items of a list. */
@@ -495,11 +600,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             d.copy(
                 lists = backup.lists,
                 currentPage = 0,
+                bin = pruneBin((d.bin + backup.bin).distinctBy { it.id }),
                 settings = d.settings.copy(
                     title = backup.settings.title,
                     rowHeight = backup.settings.rowHeight,
                     textSize = backup.settings.textSize,
-                    fillColor = backup.settings.fillColor,
+                    colorStyle = backup.settings.colorStyle,
                     darkMode = backup.settings.darkMode,
                 ),
             )

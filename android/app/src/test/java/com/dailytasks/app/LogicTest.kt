@@ -126,4 +126,62 @@ class LogicTest {
         vm.disconnectDrive()
         assertEquals(null, vm.data.settings.driveUri)
     }
+
+    @Test fun recycleBinRestoresItemsSubItemsAndLists() {
+        val vm = MainViewModel(ApplicationProvider.getApplicationContext())
+        vm.emptyBin()
+        val shop = vm.data.lists[0]
+        val olive = shop.items[1]
+        vm.deleteItem(olive.id)
+        assertEquals(1, vm.data.bin.size)
+        assert(vm.data.lists[0].items.none { it.id == olive.id })
+        vm.restoreFromBin(vm.data.bin[0].id)
+        assertEquals(olive.id, vm.data.lists[0].items[1].id)   // back in the same place
+        assertEquals(0, vm.data.bin.size)
+
+        // sub-item goes back under its parent
+        val bills = vm.data.lists[1].items.first { it.text == "Pay bills" }
+        val internet = bills.subItems[1]
+        vm.deleteItem(internet.id)
+        assertEquals(1, vm.data.lists[1].items.first { it.id == bills.id }.subItems.size)
+        vm.undoDelete()
+        assertEquals(internet.id, vm.data.lists[1].items.first { it.id == bills.id }.subItems[1].id)
+
+        // a whole list, then an item whose list is gone
+        val tasks = vm.data.lists[1]
+        vm.deleteItem(tasks.items[0].id)
+        vm.deleteList(tasks.id)
+        assertEquals(1, vm.data.lists.size)
+        assertEquals(2, vm.data.bin.size)
+        vm.restoreFromBin(vm.data.bin.first { it.list != null }.id)
+        assertEquals(tasks.id, vm.data.lists[1].id)
+        vm.restoreFromBin(vm.data.bin[0].id)
+        assertEquals("Morning walk", vm.data.lists[1].items[0].text)
+
+        // clear completed -> bin, undo puts them all back
+        vm.toggleDone(vm.data.lists[0].items[0].id)
+        vm.toggleDone(vm.data.lists[0].items[0].id)
+        vm.clearCompleted(vm.data.lists[0].id)
+        assertEquals(2, vm.data.bin.size)
+        assertEquals(vm.undoMessage, vm.notice)
+        vm.undoDelete()
+        assertEquals(2, vm.data.lists[0].items.count { it.done })
+        assertEquals(0, vm.data.bin.size)
+
+        // bin survives save/load; old entries are dropped after 30 days
+        vm.deleteItem(vm.data.lists[0].items[0].id)
+        val back = com.dailytasks.app.data.appFromJson(com.dailytasks.app.data.appToJson(vm.data))
+        assertEquals(vm.data.bin[0].item!!.text, back.bin[0].item!!.text)
+        val old = back.bin.map { it.copy(deletedAt = 0L) }
+        assertEquals(0, com.dailytasks.app.data.pruneBin(old).size)
+    }
+
+    @Test fun colourStyleSavedAndOldSettingRead() {
+        val vm = MainViewModel(ApplicationProvider.getApplicationContext())
+        vm.updateSettings { it.copy(colorStyle = com.dailytasks.app.data.ColorStyle.OUTLINE) }
+        val back = com.dailytasks.app.data.appFromJson(com.dailytasks.app.data.appToJson(vm.data))
+        assertEquals(com.dailytasks.app.data.ColorStyle.OUTLINE, back.settings.colorStyle)
+        val old = org.json.JSONObject("""{"lists":[],"settings":{"fillColor":false}}""")
+        assertEquals(com.dailytasks.app.data.ColorStyle.STRIPE, com.dailytasks.app.data.appFromJson(old).settings.colorStyle)
+    }
 }

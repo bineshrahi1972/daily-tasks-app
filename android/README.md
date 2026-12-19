@@ -2,12 +2,13 @@
 
 Thin, colourful lists over your own background photo.
 
-**Install:** copy `release/DailyLists-1.5.apk` to your phone and open it (allow "install unknown apps").
+**Install:** copy `release/DailyLists-1.6.apk` to your phone and open it (allow "install unknown apps").
 
 ## Features
 - Several lists side by side (swipe left/right): **Shopping** lists and **Tasks** lists, `+` to add more
 - Very thin rows; row height and text size adjustable in Settings
-- Any colour per item (24 presets + custom colour picker); fill the whole row or just circle + stripe
+- Any colour per item (24 presets + custom colour picker), shown three ways (Settings → Item colour style):
+  **Fill** (whole row), **Outline** (coloured border, thick on the left) or **Stripe** (circle + thin stripe)
 - Long-press and drag to reorder
 - Sub-items (tap an item → Sub-items), with their own ticks and drag order
 - Ticked items move to a collapsible "Completed" section at the bottom
@@ -17,6 +18,8 @@ Thin, colourful lists over your own background photo.
 - Day / night button in the top bar
 - Scan a paper list with the camera: each line becomes a shopping item or a task (Gemini reads handwriting; on-phone reader as fallback)
 - Skips duplicates: an item already on the list isn't added again (a ticked one is moved back up)
+- **Recycle bin** (bin icon in the top bar): deleted items, sub-items and lists are kept for 30 days and can be
+  restored to where they were; every delete also shows an **Undo** button
 - Backup: save, send (email/Drive/chat) and restore; API keys are never included
 - **Google Drive backup:** Settings → Google Drive backup → Connect, pick a folder in your Drive. The app keeps `daily-lists-backup.json` there up to date (automatic after changes, or Back up now) and can restore from it
 - Print any list or all lists, or save as PDF (sample: screens/print-sample.pdf)

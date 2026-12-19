@@ -4,7 +4,7 @@ The web version of the Daily Lists app: one file, `index.html` (plus a manifest 
 can be installed from the browser and works offline). Everything is stored in the browser.
 
 Same features as the Android app: several lists, thin coloured rows, long-press drag, sub-items,
-ticked items to the bottom, duplicate skipping, voice input (Chrome), handwriting pad, scanning a paper
+ticked items to the bottom, colour styles (fill / outline / stripe), a Recycle bin with Undo, duplicate skipping, voice input (Chrome), handwriting pad, scanning a paper
 list (needs a Gemini key), day/night, background photo, print / PDF, backup file and **Google Drive backup**.
 
 Backup files are the same format as the Android app, so you can move your lists between phone and web.

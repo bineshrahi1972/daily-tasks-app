@@ -51,6 +51,17 @@ header h1{flex:1;margin:0;font-size:22px;font-weight:600;white-space:nowrap;over
 .row.done .txt{text-decoration:line-through;opacity:.55}
 .row.dragging{box-shadow:0 10px 24px rgba(0,0,0,.28);z-index:5;transition:none}
 .row .stripe{position:absolute;left:0;top:0;bottom:0;width:4px;border-radius:10px 0 0 10px}
+.row.outline{border:2px solid var(--oc);border-left-width:7px;padding-left:2px}
+.row.outline.done{border-color:color-mix(in srgb,var(--oc) 50%,transparent)}
+.binrow{display:flex;align-items:center;gap:10px;background:var(--row);border-radius:10px;min-height:48px;padding:4px 2px 4px 12px;margin-bottom:5px}
+.binrow .dot{width:12px;height:12px;border-radius:50%;flex:none}
+.binrow .main{flex:1;min-width:0}
+.binrow .main b{display:block;font-weight:500;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.binrow .main span{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#binBtn{position:relative}
+#binBtn.has::after{content:"";position:absolute;top:9px;right:9px;width:7px;height:7px;border-radius:50%;background:#FF8A65}
+.notice{display:flex;align-items:center;gap:10px}
+.notice button{border:0;background:none;color:#8AB4FF;font-weight:600;padding:4px 2px}
 .chk{width:calc(var(--rowh) * .5 + 10px);height:calc(var(--rowh) * .5 + 10px);display:flex;align-items:center;justify-content:center;flex:none;cursor:pointer}
 .chk svg{width:calc(var(--rowh) * .5);height:calc(var(--rowh) * .5);min-width:13px;min-height:13px;max-width:24px;max-height:24px}
 .txt{flex:1;font-size:var(--fs);font-weight:500;padding:4px 0 4px 4px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
@@ -135,6 +146,7 @@ canvas.pad{width:100%;height:230px;border-radius:16px;background:var(--row);bord
 <header id="topbar">
   <h1 id="title">My Lists</h1>
   <button class="ib" id="darkBtn" title="Day / night"></button>
+  <button class="ib" id="binBtn" title="Recycle bin"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
   <button class="ib" id="newListBtn" title="New list"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
   <button class="ib" id="settingsBtn" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </header>
@@ -167,6 +179,8 @@ const I = {
   undo:'<svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>',
   cloud:'<svg viewBox="0 0 24 24"><path d="M7 18a5 5 0 1 1 .9-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 7.9z"/><path d="M12 11v6M9.5 13.5L12 11l2.5 2.5"/></svg>',
   print:'<svg viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2"/><rect x="6" y="14" width="12" height="7"/></svg>',
+  bin:'<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>',
+  restore:'<svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>',
   text:'<svg viewBox="0 0 24 24"><path d="M4 7V5h16v2M12 5v14M9 19h6"/></svg>',
 };
 
@@ -174,10 +188,10 @@ const I = {
 const LS_KEY = "dailyLists.v1", BG_KEY = "dailyLists.bg";
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 const DEFAULT_SETTINGS = { title:"My Lists", geminiKey:"", geminiModel:"gemini-flash-lite-latest", rowHeight:36, textSize:15,
-  backgroundDim:0.15, splitVoice:true, fillColor:true, darkMode:null,
+  backgroundDim:0.15, splitVoice:true, colorStyle:"FILL", darkMode:null,
   driveClientId:"", driveAuto:true, driveFileId:"", driveLast:0 };
 function defaultData(){
-  return { currentPage:0, settings:{...DEFAULT_SETTINGS}, lists:[
+  return { currentPage:0, settings:{...DEFAULT_SETTINGS}, bin:[], lists:[
     {id:uid(), name:"Shop", type:"SHOPPING", color:0xFF2F6BFF, showCompleted:true, items:[
       {id:uid(), text:"Bread", done:false, color:null, expanded:true, sub:[]},
       {id:uid(), text:"Olive oil", done:false, color:0xFFFFF9C4, expanded:true, sub:[]},
@@ -191,10 +205,22 @@ function defaultData(){
 }
 function cleanItem(i){ return { id:i.id||uid(), text:String(i.text||""), done:!!i.done, color:(i.color==null?null:Number(i.color)),
   expanded:i.expanded!==false, sub:(i.sub||[]).map(cleanItem), ink:(Array.isArray(i.ink)&&i.ink.length)?i.ink:undefined }; }
+const BIN_DAYS=30, BIN_MAX=300;
+function pruneBin(bin){ const now=Date.now(); return (bin||[]).filter(e=>e&&(e.item||e.list)&&now-(e.deletedAt||0)<BIN_DAYS*864e5).sort((a,b)=>b.deletedAt-a.deletedAt).slice(0,BIN_MAX); }
+function cleanList(l){ return { id:l.id||uid(), name:String(l.name||"List"), type:l.type==="SHOPPING"?"SHOPPING":"TASKS",
+  color:l.color==null?null:Number(l.color), showCompleted:l.showCompleted!==false, items:(l.items||[]).map(cleanItem) }; }
+function cleanSettings(st){
+  const raw=st||{};
+  st={...DEFAULT_SETTINGS, ...raw};
+  if(!["FILL","OUTLINE","STRIPE"].includes(raw.colorStyle)) st.colorStyle = raw.fillColor===false ? "STRIPE" : "FILL";
+  delete st.fillColor; return st;
+}
 function cleanData(d){
-  return { currentPage:d.currentPage|0, settings:{...DEFAULT_SETTINGS, ...(d.settings||{})},
-    lists:(d.lists||[]).map(l=>({ id:l.id||uid(), name:String(l.name||"List"), type:l.type==="SHOPPING"?"SHOPPING":"TASKS",
-      color:l.color==null?null:Number(l.color), showCompleted:l.showCompleted!==false, items:(l.items||[]).map(cleanItem) })) };
+  return { currentPage:d.currentPage|0, settings:cleanSettings(d.settings),
+    bin:pruneBin((d.bin||[]).map(e=>({ id:e.id||uid(), deletedAt:Number(e.deletedAt)||Date.now(), listId:String(e.listId||""), listName:String(e.listName||"List"),
+      listType:e.listType==="SHOPPING"?"SHOPPING":"TASKS", parentId:e.parentId||null, index:e.index|0,
+      item:e.item?cleanItem(e.item):null, list:e.list?cleanList(e.list):null }))),
+    lists:(d.lists||[]).map(cleanList) };
 }
 let S;
 try { S = localStorage.getItem(LS_KEY) ? cleanData(JSON.parse(localStorage.getItem(LS_KEY))) : defaultData(); }
@@ -217,6 +243,16 @@ const esc = s => String(s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&
 const css = c => "#" + (Number(c) & 0xFFFFFF).toString(16).padStart(6,"0");
 const fromHex = h => 0xFF000000 + parseInt(h.slice(1),16);
 function lum(c){ const n=Number(c)&0xFFFFFF; const ch=[n>>16&255,n>>8&255,n&255].map(v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)}); return .2126*ch[0]+.7152*ch[1]+.0722*ch[2]; }
+// a stronger version of a pale colour, for borders / stripes / circles (same idea as the Android app)
+function strong(c){
+  const n=Number(c)&0xFFFFFF; let r=(n>>16&255)/255,g=(n>>8&255)/255,b=(n&255)/255;
+  const mx=Math.max(r,g,b), mn=Math.min(r,g,b), d=mx-mn; let h=0;
+  if(d){ h = mx===r?((g-b)/d)%6 : mx===g?(b-r)/d+2 : (r-g)/d+4; h*=60; if(h<0)h+=360; }
+  let sat=mx?d/mx:0, v=mx;
+  if(sat<0.08) v=Math.min(v,0.62); else { sat=Math.max(sat,0.65); v=Math.min(v,0.86); }
+  const f=k=>{const x=(k+h/60)%6; return v-v*sat*Math.max(0,Math.min(x,4-x,1));};
+  return "#"+[f(5),f(3),f(1)].map(x=>Math.round(x*255).toString(16).padStart(2,"0")).join("");
+}
 const isDark = () => S.settings.darkMode===null ? matchMedia("(prefers-color-scheme: dark)").matches : S.settings.darkMode;
 function listById(id){ return S.lists.find(l=>l.id===id); }
 function findItem(id){
@@ -276,7 +312,74 @@ function toggleDone(id, doCommit=true){
   if(f.item.done) arr.push(f.item); else insertActive(arr,f.item);
   if(doCommit) commit();
 }
-function deleteItem(id){ const f=findItem(id); if(!f) return; const arr=f.parent?f.parent.sub:f.list.items; arr.splice(arr.indexOf(f.item),1); commit(); }
+function binEntry(list, extra){ return { id:uid(), deletedAt:Date.now(), listId:list.id, listName:list.name, listType:list.type, parentId:null, index:0, item:null, list:null, ...extra }; }
+function toBin(entries, msg){ S.bin=pruneBin(entries.slice().reverse().concat(S.bin)); commit(); notice(msg, "Undo", ()=>entries.forEach(e=>restoreFromBin(e.id,true))); }
+function deleteItem(id){
+  const f=findItem(id); if(!f) return; const arr=f.parent?f.parent.sub:f.list.items, i=arr.indexOf(f.item);
+  arr.splice(i,1);
+  toBin([binEntry(f.list,{parentId:f.parent?f.parent.id:null, index:i, item:f.item})], `"${f.item.text||"Handwritten item"}" moved to the Recycle bin`);
+}
+function deleteList(l){
+  const i=S.lists.indexOf(l); if(i<0) return; S.lists.splice(i,1);
+  toBin([binEntry(l,{index:i, list:l})], `"${l.name}" moved to the Recycle bin`);
+  setTimeout(()=>scrollToPage(Math.max(0,Math.min(i,S.lists.length-1))),30);
+}
+function clearCompleted(l){
+  const entries=[];
+  l.items.forEach((it,i)=>{ if(it.done) entries.push(binEntry(l,{index:i,item:it}));
+    else it.sub.forEach((s,k)=>{ if(s.done) entries.push(binEntry(l,{parentId:it.id,index:k,item:s})); }); });
+  if(!entries.length) return;
+  l.items=l.items.filter(i=>!i.done); l.items.forEach(i=>i.sub=i.sub.filter(s=>!s.done));
+  toBin(entries, `${entries.length} completed item${entries.length===1?"":"s"} moved to the Recycle bin`);
+}
+const activeFirst = arr => arr.filter(x=>!x.done).concat(arr.filter(x=>x.done));
+function restoreFromBin(entryId, quiet=false){
+  const e=S.bin.find(x=>x.id===entryId); if(!e) return;
+  S.bin=S.bin.filter(x=>x!==e);
+  let where;
+  if(e.list){
+    const l=S.lists.some(x=>x.id===e.list.id)?{...e.list,id:uid()}:e.list;
+    S.lists.splice(Math.min(e.index,S.lists.length),0,l); where=l.name;
+    S.currentPage=S.lists.indexOf(l); setTimeout(()=>scrollToPage(S.currentPage),30);
+  } else {
+    let t=S.lists.find(l=>l.id===e.listId)||S.lists.find(l=>l.name===e.listName&&l.type===e.listType);
+    if(!t){ t={id:e.listId||uid(),name:e.listName,type:e.listType,color:null,showCompleted:true,items:[]}; S.lists.push(t); }
+    const p=e.parentId && t.items.find(i=>i.id===e.parentId);
+    if(p){ p.sub.splice(Math.min(e.index,p.sub.length),0,e.item); p.sub=activeFirst(p.sub); p.expanded=true; }
+    else { t.items.splice(Math.min(e.index,t.items.length),0,e.item); t.items=activeFirst(t.items); }
+    where=t.name;
+  }
+  commit(); if(document.querySelector("#binList")) renderBin();
+  if(!quiet) notice(`Restored "${e.list?e.list.name:(e.item.text||"handwritten item")}"${e.list?"":" to "+where}`);
+}
+function timeAgo(t){ const m=Math.floor((Date.now()-t)/60000);
+  return m<1?"just now":m<60?m+" min ago":m<1440?Math.floor(m/60)+" h ago":m<2880?"yesterday":Math.floor(m/1440)+" days ago"; }
+function openBin(){
+  closeMenus(); document.querySelectorAll(".notice").forEach(n=>n.remove());
+  const s=openSheet(`<div style="display:flex;align-items:center;gap:8px"><span style="color:var(--accent);display:flex">${I.bin.replace('<svg','<svg style="width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.7"')}</span>
+    <h3 style="flex:1;margin:0">Recycle bin</h3><button class="btn text" id="binEmpty" style="color:#D32F2F">Empty bin</button></div>
+    <p class="hint" style="margin:4px 0 10px">Deleted items and lists stay here for ${BIN_DAYS} days. Tap Restore to put one back where it was.</p>
+    <div id="binList"></div>`);
+  s.classList.add("binSheet");
+  s.querySelector("#binEmpty").onclick=()=>{ if(S.bin.length && confirm(`Empty the Recycle bin? ${S.bin.length} deleted thing${S.bin.length===1?"":"s"} will be gone for good.`)){ S.bin=[]; commit(); renderBin(); } };
+  renderBin();
+}
+function renderBin(){
+  const el=$("#binList"); if(!el) return;
+  $("#binEmpty").style.visibility=S.bin.length?"":"hidden";
+  el.innerHTML = S.bin.length ? S.bin.map(e=>{
+    const it=e.item, l=e.list, c=(it?it.color:l.color);
+    const dot = l ? `<span style="color:${c!=null?strong(c):"var(--accent)"};display:flex">${(l.type==="SHOPPING"?I.cart:I.tasks).replace('<svg','<svg style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.7"')}</span>`
+                  : `<span class="dot" style="background:${c!=null?strong(c):"color-mix(in srgb,var(--check) 35%,transparent)"}"></span>`;
+    const title = l ? "List: "+esc(l.name) : (it.ink&&!it.text ? inkSvg(it.ink,22,"currentColor") : esc(it.text));
+    const extra = l ? `${l.items.length} item${l.items.length===1?"":"s"}` : (it.sub.length?`+${it.sub.length} sub-item${it.sub.length===1?"":"s"}`:"");
+    const from = l ? "" : (e.parentId?"sub-item in ":"from ")+esc(e.listName);
+    return `<div class="binrow" data-id="${e.id}">${dot}<div class="main"><b>${title}</b><span>${[from,extra,timeAgo(e.deletedAt)].filter(Boolean).join(" · ")}</span></div>
+      <button class="btn text" data-b="restore">${I.restore} Restore</button><button class="ib" data-b="forever" title="Delete forever" style="color:var(--muted)">${I.close}</button></div>`;
+  }).join("") : `<div class="hint" style="text-align:center;padding:36px 0;font-size:15px">The bin is empty</div>`;
+  el.querySelectorAll("[data-b]").forEach(b=>b.onclick=()=>{ const id=b.closest(".binrow").dataset.id;
+    if(b.dataset.b==="restore") restoreFromBin(id); else { S.bin=S.bin.filter(x=>x.id!==id); commit(); renderBin(); } });
+}
 function moveToList(id,target){ const f=findItem(id); if(!f) return; const arr=f.parent?f.parent.sub:f.list.items; arr.splice(arr.indexOf(f.item),1);
   f.item.done=false; insertActive(listById(target).items,f.item); commit(); }
 
@@ -296,16 +399,17 @@ function inkSvg(strokes, h, color){
 }
 function rowHtml(it, list, sub){
   const st=S.settings, accent=css(list.color??0xFF2F6BFF);
-  const fill = st.fillColor && it.color!=null;
+  const fill = st.colorStyle==="FILL" && it.color!=null;
+  const outline = st.colorStyle==="OUTLINE" && it.color!=null;
   const bgNum = fill ? it.color : null;
   const textCol = fill ? (lum(it.color)>.55?"#1E2430":"#F2F4F8") : "var(--text)";
-  const chkCol = it.color==null ? (it.done?accent:"var(--check)") : (fill ? textCol : css(it.color));
-  const style = fill ? `background:${css(bgNum)};color:${textCol}` : "";
-  const stripe = (!st.fillColor && it.color!=null) ? `<span class="stripe" style="background:${css(it.color)}"></span>` : "";
+  const chkCol = it.color==null ? (it.done?accent:"var(--check)") : (fill ? textCol : strong(it.color));
+  const style = fill ? `background:${css(bgNum)};color:${textCol}` : outline ? `--oc:${strong(it.color)}` : "";
+  const stripe = (st.colorStyle==="STRIPE" && it.color!=null) ? `<span class="stripe" style="background:${strong(it.color)}"></span>` : "";
   const h = Math.max(16, (sub?st.rowHeight*.82:st.rowHeight) - 10);
   const label = it.ink ? inkSvg(it.ink, h, fill?textCol:"currentColor") : esc(it.text);
   const subc = (!sub && it.sub.length) ? `<span class="subc" data-act="expand">${it.sub.filter(s=>s.done).length}/${it.sub.length}${it.expanded?I.down:I.right}</span>` : "";
-  let html = `<div class="row${sub?" sub":""}${it.done?" done":""}" data-id="${it.id}" data-list="${list.id}" style="${style}">${stripe}
+  let html = `<div class="row${sub?" sub":""}${it.done?" done":""}${outline?" outline":""}" data-id="${it.id}" data-list="${list.id}" style="${style}">${stripe}
     <span class="chk" data-act="check">${checkSvg(it.done, chkCol.startsWith("var")?getComputedStyle(document.body).getPropertyValue("--check").trim()||"#7A8396":chkCol)}</span>
     <span class="txt">${label}</span>${subc}</div>`;
   if(!sub && it.expanded && it.sub.length) html += it.sub.map(s=>rowHtml(s,list,true)).join("");
@@ -320,6 +424,7 @@ function render(){
   document.documentElement.style.setProperty("--dim", st.backgroundDim + (isDark()?0.25:0));
   $("#title").textContent = st.title;
   $("#darkBtn").innerHTML = isDark()?I.sun:I.moon;
+  $("#binBtn").classList.toggle("has", S.bin.length>0);
   const board=$("#board"); const keepX=board.scrollLeft;
   const keepY={}; board.querySelectorAll(".col").forEach(c=>keepY[c.dataset.id]=c.querySelector(".items").scrollTop);
   board.innerHTML = S.lists.map(l=>{
@@ -346,6 +451,7 @@ function render(){
   const f=$("#addField"); if(f){ f.value=addDraft; f.focus(); }
   renderDots();
 }
+function scrollToPage(i){ const b=$("#board"), w=b.querySelector(".col")?.offsetWidth+10||0; b.scrollTo({left:i*w,behavior:"smooth"}); }
 function renderDots(){
   const b=$("#board"), w=b.querySelector(".col")?.offsetWidth+10||1, cur=Math.round(b.scrollLeft/w);
   $("#dots").innerHTML = S.lists.length<2?"":Array.from({length:S.lists.length+1},(_,i)=>`<i class="${i===cur?"on":""}"></i>`).join("");
@@ -428,10 +534,12 @@ function endDrag(){
 
 // ======================================================= small UI pieces
 let noticeTimer=null;
-function notice(msg){
+function notice(msg, action, onAction){
   document.querySelectorAll(".notice").forEach(n=>n.remove());
-  const n=document.createElement("div"); n.className="notice"; n.textContent=msg; n.onclick=()=>n.remove();
-  document.body.appendChild(n); clearTimeout(noticeTimer); noticeTimer=setTimeout(()=>n.remove(),3400);
+  const n=document.createElement("div"); n.className="notice"; n.onclick=()=>n.remove();
+  const t=document.createElement("span"); t.textContent=msg; n.appendChild(t);
+  if(action){ const b=document.createElement("button"); b.textContent=action; b.onclick=e=>{ e.stopPropagation(); n.remove(); onAction(); }; n.appendChild(b); }
+  document.body.appendChild(n); clearTimeout(noticeTimer); noticeTimer=setTimeout(()=>n.remove(),action?6000:3400);
 }
 function popupMenu(anchor, entries){
   closeMenus();
@@ -469,10 +577,11 @@ function openListMenu(anchor, lid){
     ["Edit list…",()=>openListDialog(l)],
     ["Print / save as PDF",()=>printLists([l], l.name)],
     [l.showCompleted?"Hide completed":"Show completed",()=>{l.showCompleted=!l.showCompleted;commit();}],
-    ["Clear completed",()=>{l.items=l.items.filter(i=>!i.done); l.items.forEach(i=>i.sub=i.sub.filter(s=>!s.done)); commit();}],
+    ["Clear completed",()=>clearCompleted(l)],
     ["Move list left",()=>{ if(idx>0){ S.lists.splice(idx,1); S.lists.splice(idx-1,0,l); commit(); } }],
     ["Move list right",()=>{ if(idx<S.lists.length-1){ S.lists.splice(idx,1); S.lists.splice(idx+1,0,l); commit(); } }],
-    ["Delete list",()=>{ if(confirm(`Delete "${l.name}" and everything in it?`)){ S.lists.splice(idx,1); commit(); } },"danger"],
+    ["Recycle bin…",openBin],
+    ["Delete list",()=>deleteList(l),"danger"],
   ]);
 }
 function openListDialog(l){
@@ -702,7 +811,7 @@ $("#fileGallery").onchange=e=>{ handleScanFile(e.target.files[0]); e.target.valu
 // ======================================================= backup file (same format as the Android app)
 function backupJson(){
   const copy=JSON.parse(JSON.stringify(S));
-  copy.settings={...copy.settings, geminiKey:"", driveClientId:"", driveFileId:"", driveLast:0};
+  copy.settings={...copy.settings, geminiKey:"", driveClientId:"", driveFileId:"", driveLast:0, fillColor:copy.settings.colorStyle==="FILL"};
   copy.version=1; copy.app="Daily Lists"; copy.backupCreated=Date.now();
   return JSON.stringify(copy,null,1);
 }
@@ -722,8 +831,10 @@ function confirmRestore(text){
   s.querySelector("#rsYes").onclick=()=>{
     localStorage.setItem(LS_KEY+".before-restore", JSON.stringify(S));
     const keep=S.settings;
-    S={...b, currentPage:0, settings:{...keep, title:b.settings.title, rowHeight:b.settings.rowHeight, textSize:b.settings.textSize,
-      fillColor:b.settings.fillColor, darkMode:b.settings.darkMode}};
+    const ids=new Set(S.bin.map(x=>x.id));
+    S={...b, currentPage:0, bin:pruneBin(S.bin.concat(b.bin.filter(x=>!ids.has(x.id)))),
+      settings:{...keep, title:b.settings.title, rowHeight:b.settings.rowHeight, textSize:b.settings.textSize,
+      colorStyle:b.settings.colorStyle, darkMode:b.settings.darkMode}};
     closeSheet(s); commit(); notice("Backup restored"); if($("#settingsPage")) renderSettings();
   };
 }
@@ -838,7 +949,8 @@ function renderSettings(){
     <label class="slider"><span>Darken background</span><input type="range" id="stDim" min="0" max="0.8" step="0.05" value="${st.backgroundDim}"></label>
     <label class="slider"><span>Row height</span><input type="range" id="stRow" min="26" max="56" step="1" value="${st.rowHeight}"></label>
     <label class="slider"><span>Text size</span><input type="range" id="stFs" min="11" max="20" step="1" value="${st.textSize}"></label>
-    <label class="switch"><span>Fill the whole row with its colour (off = circle and stripe only)</span><input type="checkbox" id="stFill" ${st.fillColor?"checked":""}></label>
+    <div class="label">Item colour style</div><div class="seg" id="stStyle"><button data-v="FILL">Fill</button><button data-v="OUTLINE">Outline</button><button data-v="STRIPE">Stripe</button></div>
+    <div class="hint" style="margin-top:4px">${({FILL:"The colour fills the whole row.",OUTLINE:"A coloured border around the row, thick on the left.",STRIPE:"Just a coloured circle and a thin stripe."})[st.colorStyle]}</div>
   </div>
   <div class="card"><h3>Google Drive backup</h3>
     <p class="hint">Keep a copy of all your lists in your own Google Drive (file <b>daily-lists-backup.json</b>). The website can only see the file it creates.</p>
@@ -865,6 +977,10 @@ function renderSettings(){
     <div class="actions"><button class="btn tonal" id="stDl">Download backup</button><button class="btn outline" id="stRs">Restore from file</button>
       <button class="btn outline" id="stPrint">${I.print} Print all lists</button></div>
   </div>
+  <div class="card"><h3>Recycle bin</h3>
+    <p class="hint">Deleted items and lists are kept for ${BIN_DAYS} days, so you can put them back.</p>
+    <div class="actions" style="margin-top:6px"><button class="btn tonal" id="stBin">${I.bin} Open Recycle bin${S.bin.length?" ("+S.bin.length+")":""}</button></div>
+  </div>
   <div class="card"><h3>Voice</h3>
     <label class="switch" style="margin-top:0"><span>Split voice input into several items ("milk and eggs" → 2 items)</span><input type="checkbox" id="stSplit" ${st.splitVoice?"checked":""}></label>
     ${voiceSupported?"":'<p class="hint">Voice input isn\'t supported in this browser (try Chrome).</p>'}
@@ -880,7 +996,9 @@ function renderSettings(){
   bind("#stDim","input",e=>{st.backgroundDim=+e.target.value;save();render();});
   bind("#stRow","input",e=>{st.rowHeight=+e.target.value;save();render();});
   bind("#stFs","input",e=>{st.textSize=+e.target.value;save();render();});
-  bind("#stFill","change",e=>{st.fillColor=e.target.checked;save();render();});
+  el.querySelectorAll("#stStyle button").forEach(b=>{ b.classList.toggle("on",b.dataset.v===st.colorStyle);
+    b.onclick=()=>{ st.colorStyle=b.dataset.v; save(); render(); renderSettings(); }; });
+  bind("#stBin","click",openBin);
   bind("#stClient","input",e=>{st.driveClientId=e.target.value.trim();save(false);});
   bind("#stAuto","change",e=>{st.driveAuto=e.target.checked;save(false);});
   bind("#stDrvUp","click",()=>Drive.backup(false));
@@ -900,6 +1018,7 @@ $("#fileBg").onchange=async e=>{ const f=e.target.files[0]; e.target.value=""; i
 // ======================================================= top bar
 $("#darkBtn").onclick=()=>{ S.settings.darkMode=!isDark(); commit(); };
 $("#newListBtn").onclick=()=>openListDialog(null);
+$("#binBtn").onclick=openBin;
 $("#settingsBtn").onclick=openSettings;
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change",render);
 
