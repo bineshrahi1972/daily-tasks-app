@@ -93,6 +93,18 @@ class ScreenshotTest {
         captureScreenRoboImage("../../screens/pen.png")
     }
 
+    @Test fun scanReview() {
+        val vm = MainViewModel(ApplicationProvider.getApplicationContext())
+        vm.showScanForTest(com.dailytasks.app.ui.ScanState.Ready(listOf(
+            com.dailytasks.app.ui.ScanLine("eggs", true), com.dailytasks.app.ui.ScanLine("2 bananas", true),
+            com.dailytasks.app.ui.ScanLine("call the dentist", false), com.dailytasks.app.ui.ScanLine("dish soap", true),
+            com.dailytasks.app.ui.ScanLine("pay electricity bill", false), com.dailytasks.app.ui.ScanLine("milk", true, selected = false),
+        ), "Read by Gemini"), vm.data.lists[0].id)
+        compose.setContent { AppTheme { com.dailytasks.app.ui.ScanReviewSheet(vm) } }
+        compose.waitForIdle()
+        captureScreenRoboImage("../../screens/scan.png")
+    }
+
     @Test fun settings() {
         val vm = MainViewModel(ApplicationProvider.getApplicationContext())
         compose.setContent { AppTheme { SettingsScreen(vm) {} } }

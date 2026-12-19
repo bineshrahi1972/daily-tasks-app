@@ -25,6 +25,14 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.File
 
+data class ScanLine(val text: String, val isShopping: Boolean, val selected: Boolean = true)
+
+sealed class ScanState {
+    data object Reading : ScanState()
+    data class Ready(val lines: List<ScanLine>, val source: String) : ScanState()
+    data class Failed(val message: String) : ScanState()
+}
+
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = Repository(app)
 
@@ -244,6 +252,100 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun clearPrice(itemId: String) = updateItem(itemId) { it.copy(price = null) }
+
+    // ---------------- scan a paper list ----------------
+
+    var scan by mutableStateOf<ScanState?>(null)
+        private set
+    private var scanOrigin: String? = null
+
+    fun scanImage(uri: Uri, originListId: String) {
+        scanOrigin = originListId
+        scan = ScanState.Reading
+        viewModelScope.launch {
+            val ctx = getApplication<Application>()
+            val origin = data.lists.firstOrNull { it.id == originListId }
+            val defaultShop = origin?.type == ListType.SHOPPING
+            scan = try {
+                val bmp = withContext(Dispatchers.IO) { decodeForScan(ctx, uri) }
+                    ?: throw java.io.IOException("Could not open the photo")
+                val s = data.settings
+                var source = "Read by Gemini"
+                val lines = if (s.geminiKey.isNotBlank()) {
+                    try {
+                        val jpeg = withContext(Dispatchers.IO) {
+                            java.io.ByteArrayOutputStream().also { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) }.toByteArray()
+                        }
+                        PriceFinder.readListFromImage(jpeg, s).map { ScanLine(it.text, it.isShopping) }
+                    } catch (e: Exception) {
+                        source = "Read on the phone (Gemini unavailable: ${e.message})"
+                        readWithMlKit(bmp).map { ScanLine(it, defaultShop) }
+                    }
+                } else {
+                    source = "Read on the phone. Add a Gemini key in Settings for much better handwriting reading."
+                    readWithMlKit(bmp).map { ScanLine(it, defaultShop) }
+                }
+                if (lines.isEmpty()) ScanState.Failed("No list found in the photo. Try a closer, brighter photo.")
+                else ScanState.Ready(lines, source)
+            } catch (e: Exception) {
+                ScanState.Failed(e.message ?: "Scan failed")
+            }
+        }
+    }
+
+    fun updateScanLines(lines: List<ScanLine>) {
+        val s = scan
+        if (s is ScanState.Ready) scan = s.copy(lines = lines)
+    }
+
+    fun closeScan() { scan = null }
+
+    /** For screenshot tests only. */
+    internal fun showScanForTest(state: ScanState, originListId: String) { scanOrigin = originListId; scan = state }
+
+    /** Where a scanned line goes: shopping lines to a shopping list, tasks to a tasks list. */
+    fun targetFor(isShopping: Boolean): TaskList? {
+        val origin = data.lists.firstOrNull { it.id == scanOrigin }
+        val type = if (isShopping) ListType.SHOPPING else ListType.TASKS
+        return if (origin?.type == type) origin else data.lists.firstOrNull { it.type == type } ?: origin
+    }
+
+    fun addScanned() {
+        val s = scan as? ScanState.Ready ?: return
+        s.lines.filter { it.selected && it.text.isNotBlank() }.forEach { line ->
+            targetFor(line.isShopping)?.let { addItems(it.id, line.text) }
+        }
+        scan = null
+    }
+
+    private suspend fun readWithMlKit(bmp: android.graphics.Bitmap): List<String> {
+        val recognizer = com.google.mlkit.vision.text.TextRecognition.getClient(
+            com.google.mlkit.vision.text.latin.TextRecognizerOptions.DEFAULT_OPTIONS
+        )
+        val result = recognizer.process(com.google.mlkit.vision.common.InputImage.fromBitmap(bmp, 0)).awaitTask()
+        return result.textBlocks.flatMap { it.lines }.map { it.text.trim().trimStart('-', '•', '*', '·', ' ') }
+            .filter { it.length > 1 }
+    }
+
+    private fun decodeForScan(ctx: Application, uri: Uri): android.graphics.Bitmap? = runCatching {
+        val max = 1600
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(ctx.contentResolver, uri)) { dec, info, _ ->
+                var sample = 1
+                while (maxOf(info.size.width, info.size.height) / sample > max) sample *= 2
+                dec.setTargetSampleSize(sample)
+                dec.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+            }
+        } else {
+            val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            ctx.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, o) }
+            var sample = 1
+            while (maxOf(o.outWidth, o.outHeight) / sample > max) sample *= 2
+            ctx.contentResolver.openInputStream(uri)?.use {
+                android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample })
+            }
+        }
+    }.getOrNull()
 
     // ---------------- settings ----------------
 

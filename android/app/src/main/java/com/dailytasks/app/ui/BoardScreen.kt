@@ -178,6 +178,7 @@ fun BoardScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
         else ItemEditSheet(vm = vm, itemId = id, onDismiss = { editItemId = null },
             onShowPrice = { priceItemId = id })
     }
+    if (vm.scan != null) ScanReviewSheet(vm)
     priceItemId?.let { id ->
         val found = vm.findItem(id)
         if (found == null) priceItemId = null
@@ -414,6 +415,7 @@ private fun ListColumn(
             onAdd = { vm.addItems(list.id, it) },
             onVoice = startVoice,
             onPen = { penOpen = true },
+            onScan = { vm.scanImage(it, list.id) },
         )
     }
 
@@ -452,6 +454,7 @@ private fun AddRow(
     onAdd: (String) -> Unit,
     onVoice: () -> Unit,
     onPen: () -> Unit,
+    onScan: (android.net.Uri) -> Unit,
 ) {
     if (!adding) {
         Row(
@@ -470,6 +473,7 @@ private fun AddRow(
                 Text("Add", color = accent, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             }
             Spacer(Modifier.weight(1f))
+            ScanButton(tint = InkDark.copy(alpha = 0.75f), onImage = onScan)
             IconButton(onClick = onPen) {
                 Icon(Icons.Outlined.Draw, "Write by hand", tint = InkDark.copy(alpha = 0.75f), modifier = Modifier.size(20.dp))
             }
@@ -510,6 +514,7 @@ private fun AddRow(
                     modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 )
             }
+            ScanButton(tint = InkDark.copy(alpha = 0.75f), onImage = onScan)
             IconButton(onClick = onPen) {
                 Icon(Icons.Outlined.Draw, "Write by hand", tint = InkDark.copy(alpha = 0.75f), modifier = Modifier.size(20.dp))
             }
@@ -682,7 +687,7 @@ fun ItemRow(
                         )
                         PriceStatus.OK -> Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                formatPrice(p.best?.price),
+                                (if (p.estimated) "≈" else "") + formatPrice(p.best?.price),
                                 fontSize = (textSize - 1).sp,
                                 fontWeight = FontWeight.Bold,
                                 color = if (item.color == null || !fillColor) Color(0xFF16803C) else fg,

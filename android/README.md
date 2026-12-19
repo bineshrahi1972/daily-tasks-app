@@ -2,7 +2,7 @@
 
 Thin, colourful lists over your own background photo, with AI price search for shopping.
 
-**Install:** copy `release/DailyLists-1.1.apk` to your phone and open it (allow "install unknown apps").
+**Install:** copy `release/DailyLists-1.2.apk` to your phone and open it (allow "install unknown apps").
 
 ## Features
 - Several lists side by side (swipe left/right): **Shopping** lists and **Tasks** lists, `+` to add more
@@ -18,6 +18,7 @@ Thin, colourful lists over your own background photo, with AI price search for s
 - Custom background photo with dim slider
 - Handwriting with a stylus or finger: keep your own handwriting in the list, or turn it into text
 - Day / night button in the top bar
+- Scan a paper list with the camera: each line becomes a shopping item or a task (Gemini reads handwriting; on-phone reader as fallback)
 - English only
 
 ## Setup for prices

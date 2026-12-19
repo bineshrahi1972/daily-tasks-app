@@ -24,6 +24,8 @@ data class PriceInfo(
     val offers: List<PriceOffer> = emptyList(),
     val note: String = "",
     val updatedAt: Long = 0L,
+    /** true when live web search was unavailable and the AI answered from its own knowledge */
+    val estimated: Boolean = false,
 )
 
 /** Handwriting: each stroke is x0,y0,x1,y1,... in dp. */
@@ -53,6 +55,8 @@ data class TaskList(
     val showCompleted: Boolean = true,
 )
 
+const val DEFAULT_GEMINI_MODEL = "gemini-flash-lite-latest"
+
 val ALL_STORES = listOf(
     "Woolworths", "Coles", "Aldi", "Big W", "Bunnings",
     "Kmart", "Target", "IGA", "Chemist Warehouse", "JB Hi-Fi",
@@ -62,9 +66,9 @@ val DEFAULT_STORES = setOf("Woolworths", "Coles", "Aldi", "Big W", "Bunnings")
 data class Settings(
     val title: String = "My Lists",
     val provider: AiProvider = AiProvider.GEMINI,
-    val geminiKey: String = "",
+    val geminiKey: String = com.dailytasks.app.BuildConfig.DEFAULT_GEMINI_KEY,
     val openAiKey: String = "",
-    val geminiModel: String = "gemini-2.5-flash",
+    val geminiModel: String = DEFAULT_GEMINI_MODEL,
     val openAiModel: String = "gpt-5-mini",
     val autoPrice: Boolean = true,
     val location: String = "Sydney NSW, Australia",

@@ -253,7 +253,7 @@ private fun PriceSummary(item: Item, onRefresh: () -> Unit, onDetails: () -> Uni
                 }
                 PriceStatus.OK -> {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(formatPrice(p.best?.price), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFF16803C))
+                        Text((if (p.estimated) "≈" else "") + formatPrice(p.best?.price), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFF16803C))
                         Spacer(Modifier.width(8.dp))
                         StorePill(p.best?.store ?: "", small = false)
                     }

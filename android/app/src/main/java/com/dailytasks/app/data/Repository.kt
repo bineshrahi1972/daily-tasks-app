@@ -52,6 +52,7 @@ private fun priceToJson(p: PriceInfo) = JSONObject().apply {
     put("offers", JSONArray().apply { p.offers.forEach { put(offerToJson(it)) } })
     put("note", p.note)
     put("updatedAt", p.updatedAt)
+    put("estimated", p.estimated)
 }
 
 private fun priceFromJson(j: JSONObject): PriceInfo? {
@@ -64,6 +65,7 @@ private fun priceFromJson(j: JSONObject): PriceInfo? {
         offers = (0 until (offers?.length() ?: 0)).map { offerFromJson(offers!!.getJSONObject(it)) },
         note = j.optStr("note"),
         updatedAt = j.optLong("updatedAt"),
+        estimated = j.optBoolean("estimated"),
     )
 }
 
@@ -142,9 +144,12 @@ private fun settingsFromJson(j: JSONObject): Settings {
     return Settings(
         title = j.optStr("title", d.title),
         provider = runCatching { AiProvider.valueOf(j.optStr("provider")) }.getOrDefault(d.provider),
-        geminiKey = j.optStr("geminiKey"),
+        geminiKey = j.optStr("geminiKey").ifBlank { d.geminiKey },
         openAiKey = j.optStr("openAiKey"),
-        geminiModel = j.optStr("geminiModel", d.geminiModel),
+        // older versions saved a model Google has since retired
+        geminiModel = j.optStr("geminiModel", d.geminiModel).let {
+            if (it.isBlank() || it == "gemini-2.5-flash") d.geminiModel else it
+        },
         openAiModel = j.optStr("openAiModel", d.openAiModel),
         autoPrice = j.optBoolean("autoPrice", d.autoPrice),
         location = j.optStr("location", d.location),

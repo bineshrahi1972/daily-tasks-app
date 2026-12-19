@@ -7,6 +7,12 @@ plugins {
     id("io.github.takahirom.roborazzi")
 }
 
+// Optional personal API key baked in as the default (file is git-ignored, never committed).
+val secretProps = Properties().apply {
+    val f = rootProject.file("secrets.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+
 val keystoreProps = Properties().apply {
     val f = rootProject.file("keystore.properties")
     if (f.exists()) f.inputStream().use { load(it) }
@@ -20,8 +26,9 @@ android {
         applicationId = "com.dailytasks.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
+        buildConfigField("String", "DEFAULT_GEMINI_KEY", "\"" + secretProps.getProperty("geminiKey", "") + "\"")
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
@@ -54,10 +61,14 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
+            it.environment("LIVE_GEMINI_KEY", System.getenv("LIVE_GEMINI_KEY") ?: "")
+            it.environment("LIVE_SCAN_IMAGE", System.getenv("LIVE_SCAN_IMAGE") ?: "")
+            it.testLogging { showStandardStreams = true }
             it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
         }
     }
@@ -75,6 +86,7 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("sh.calvin.reorderable:reorderable:2.4.3")
     implementation("com.google.mlkit:digital-ink-recognition:19.0.0")
+    implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
