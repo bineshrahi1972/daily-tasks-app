@@ -21,6 +21,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -45,6 +46,11 @@ fun normalizeName(text: String): String {
     }
     return s
 }
+
+enum class DriveSync { SAVED, PENDING, SAVING, FAILED }
+
+const val DRIVE_DELAY_MS = 3_000L
+const val DRIVE_RETRY_MS = 60_000L
 
 sealed class ScanState {
     data object Reading : ScanState()
@@ -71,11 +77,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             withContext(Dispatchers.IO) { repo.save(snapshot) }
         }
         if (autoBackup && data.settings.driveAuto && data.settings.driveUri != null) {
-            driveJob?.cancel()
-            driveJob = viewModelScope.launch {
-                delay(20_000) // wait until changes settle, then back up once
-                backupToDrive(quiet = true)
-            }
+            driveSync = DriveSync.PENDING
+            scheduleDriveBackup(DRIVE_DELAY_MS)
         }
     }
 
@@ -92,7 +95,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setPage(page: Int) {
-        if (page != data.currentPage) update { it.copy(currentPage = page) }
+        if (page != data.currentPage) update(autoBackup = false) { it.copy(currentPage = page) }
     }
 
     fun addList(name: String, type: ListType, color: Long?) = update { d ->
@@ -533,24 +536,54 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
             )
         }
+        driveJob?.cancel(); driveSync = DriveSync.SAVED
         update(autoBackup = false) { it.copy(settings = it.settings.copy(driveUri = null, driveName = "", driveLast = 0L)) }
     }
 
+    /** State of the automatic Google Drive copy, shown as a small cloud in the top bar. */
+    var driveSync by mutableStateOf(DriveSync.SAVED)
+        private set
+    private val driveMutex = kotlinx.coroutines.sync.Mutex()
+
+    private fun scheduleDriveBackup(delayMs: Long) {
+        driveJob?.cancel()
+        driveJob = viewModelScope.launch {
+            delay(delayMs) // a few seconds, so quick changes are saved together
+            backupToDriveNow(quiet = true)
+        }
+    }
+
+    /** Called when the app goes to the background: save anything not yet in Drive straight away. */
+    fun flushDrive() {
+        if (data.settings.driveUri != null && driveSync != DriveSync.SAVED) {
+            driveJob?.cancel()
+            viewModelScope.launch { backupToDriveNow(quiet = true) }
+        }
+    }
+
     fun backupToDrive(quiet: Boolean = false) {
-        val uri = data.settings.driveUri?.let { Uri.parse(it) } ?: return
-        val json = Backup.toJson(data)
-        viewModelScope.launch {
-            val ok = withContext(Dispatchers.IO) {
-                runCatching {
-                    getApplication<Application>().contentResolver.openOutputStream(uri, "wt")!!.use { it.write(json.toByteArray()) }
-                }.isSuccess
-            }
-            if (ok) {
-                update(autoBackup = false) { it.copy(settings = it.settings.copy(driveLast = System.currentTimeMillis())) }
-                if (!quiet) notice = "Backed up to ${data.settings.driveName}"
-            } else {
-                notice = "Drive backup failed. Check your internet, or connect Google Drive again."
-            }
+        driveJob?.cancel()
+        viewModelScope.launch { backupToDriveNow(quiet) }
+    }
+
+    private suspend fun backupToDriveNow(quiet: Boolean) = driveMutex.withLock {
+        val uri = data.settings.driveUri?.let { Uri.parse(it) } ?: return@withLock
+        val json = Backup.toJson(data) // what the lists look like right now
+        driveSync = DriveSync.SAVING
+        val ok = withContext(Dispatchers.IO) {
+            runCatching {
+                getApplication<Application>().contentResolver.openOutputStream(uri, "wt")!!.use { it.write(json.toByteArray()) }
+            }.isSuccess
+        }
+        if (ok) {
+            // if something changed while writing, it is still PENDING and will be saved next
+            if (driveSync == DriveSync.SAVING) driveSync = DriveSync.SAVED
+            update(autoBackup = false) { it.copy(settings = it.settings.copy(driveLast = System.currentTimeMillis())) }
+            if (!quiet) notice = "Saved to ${data.settings.driveName}"
+        } else {
+            driveSync = DriveSync.FAILED
+            if (!quiet) notice = "Couldn't save to Google Drive. Check your internet, or connect Google Drive again."
+            if (data.settings.driveAuto) scheduleDriveBackup(DRIVE_RETRY_MS) // try again by itself
         }
     }
 

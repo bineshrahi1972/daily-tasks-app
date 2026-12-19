@@ -28,9 +28,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 #skyline{position:fixed;left:0;right:0;bottom:0;height:24vh;z-index:-1;opacity:.25;pointer-events:none}
 header{display:flex;align-items:center;gap:2px;height:calc(54px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 6px 0 18px;
   background:linear-gradient(180deg,rgba(11,30,63,.94),rgba(14,37,80,.75));color:#fff}
-header h1{flex:1;margin:0;font-size:22px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+[hidden]{display:none!important}
+header h1{flex:0 1 auto;margin:0 auto 0 0;font-size:22px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ib{width:40px;height:40px;border:0;background:none;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex:none}
 .ib:hover{background:rgba(127,127,127,.15)}
+#title:has(+ #driveBtn:not([hidden])){margin-right:0}
 .ib svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 #board{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;height:calc(100% - 54px - env(safe-area-inset-top));
   padding:10px 40px calc(14px + env(safe-area-inset-bottom)) 14px;align-items:flex-start;scrollbar-width:none}
@@ -145,6 +147,7 @@ canvas.pad{width:100%;height:230px;border-radius:16px;background:var(--row);bord
 <svg id="skyline" viewBox="0 0 100 20" preserveAspectRatio="none"><path fill="#0A0F2A" d="M0 20V12h4V8h5v5h3V6h6v7h4V9h5v4h3V4h7v9h3v-3h5v6h4V7h6v6h3V9h5v4h4V5h6v8h4v7z"/></svg>
 <header id="topbar">
   <h1 id="title">My Lists</h1>
+  <button class="ib" id="driveBtn" hidden style="width:32px;height:32px;margin-right:auto"></button>
   <button class="ib" id="darkBtn" title="Day / night"></button>
   <button class="ib" id="binBtn" title="Recycle bin"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
   <button class="ib" id="newListBtn" title="New list"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -177,6 +180,8 @@ const I = {
   back:'<svg viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>',
   trash:'<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
   undo:'<svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>',
+  cloudDone:'<svg viewBox="0 0 24 24"><path d="M7 18a5 5 0 1 1 .9-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 7.9z"/><path d="M9.5 13.5l2 2 3.5-3.5"/></svg>',
+  cloudOff:'<svg viewBox="0 0 24 24"><path d="M7 18a5 5 0 1 1 .9-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 7.9z"/><path d="M12 10.5v3.5M12 16.2v.3"/></svg>',
   cloud:'<svg viewBox="0 0 24 24"><path d="M7 18a5 5 0 1 1 .9-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 7.9z"/><path d="M12 11v6M9.5 13.5L12 11l2.5 2.5"/></svg>',
   print:'<svg viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2"/><rect x="6" y="14" width="12" height="7"/></svg>',
   bin:'<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg>',
@@ -226,13 +231,11 @@ let S;
 try { S = localStorage.getItem(LS_KEY) ? cleanData(JSON.parse(localStorage.getItem(LS_KEY))) : defaultData(); }
 catch(e){ S = defaultData(); }
 
-let saveTimer=null, driveTimer=null;
+let saveTimer=null;
 function save(autoBackup=true){
   clearTimeout(saveTimer);
   saveTimer=setTimeout(()=>localStorage.setItem(LS_KEY, JSON.stringify(S)),200);
-  if(autoBackup && S.settings.driveAuto && S.settings.driveFileId){
-    clearTimeout(driveTimer); driveTimer=setTimeout(()=>Drive.backup(true),20000);
-  }
+  if(autoBackup) Drive.changed();
 }
 function commit(){ save(); render(); }
 window.addEventListener("pagehide",()=>localStorage.setItem(LS_KEY, JSON.stringify(S)));
@@ -841,30 +844,59 @@ function confirmRestore(text){
 $("#fileRestore").onchange=e=>{ const f=e.target.files[0]; if(f) f.text().then(confirmRestore); e.target.value=""; };
 
 // ======================================================= Google Drive (your own Drive, file created by this app)
+// Every change is saved to Drive by itself a few seconds later. Sign-in lasts about an hour; it is kept across
+// page reloads and renewed silently on your next tap once it runs out.
+const TOKEN_KEY="dailyLists.driveToken", CONSENT_KEY="dailyLists.driveConsented", DRIVE_DELAY=3000, DRIVE_RETRY=60000;
 const Drive = {
-  token:null, expires:0, client:null, loading:null,
-  FILE:"daily-lists-backup.json",
+  token:null, expires:0, client:null, loading:null, timer:null, busy:false, again:false, sync:"saved", autoTried:false, waiting:null,
+  FILE:"daily-lists-web-backup.json",
+  init(){
+    try{ const t=JSON.parse(localStorage.getItem(TOKEN_KEY)||"null"); if(t&&t.exp>Date.now()){ this.token=t.t; this.expires=t.exp; } }catch(e){}
+    if(this.on()) this.loadLib().then(()=>this.initClient()).catch(()=>{});
+    // renew an expired sign-in on the next tap (browsers only allow the Google window right after a tap)
+    document.addEventListener("pointerdown",()=>{
+      if(this.on() && !this.ready() && this.sync!=="saved" && !this.autoTried && this.client && localStorage.getItem(CONSENT_KEY)){
+        this.autoTried=true; this.requestToken("").then(()=>this.backup(true)).catch(()=>this.setSync("signedout"));
+      }
+    },true);
+    const flush=()=>this.flush();
+    addEventListener("pagehide",flush);
+    document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="hidden") flush(); });
+    this.paint();
+  },
+  on(){ return !!S.settings.driveClientId.trim(); },
+  auto(){ return this.on() && S.settings.driveAuto && (S.settings.driveFileId || this.ready()); },
   loadLib(){
     if(window.google?.accounts?.oauth2) return Promise.resolve();
     return this.loading ||= new Promise((res,rej)=>{ const sc=document.createElement("script"); sc.src="https://accounts.google.com/gsi/client";
-      sc.onload=res; sc.onerror=()=>rej(new Error("Couldn't load Google sign-in. Check your internet.")); document.head.appendChild(sc); });
+      sc.onload=res; sc.onerror=()=>{ this.loading=null; rej(new Error("Couldn't load Google sign-in. Check your internet.")); }; document.head.appendChild(sc); });
+  },
+  initClient(){
+    const id=S.settings.driveClientId.trim();
+    if(!id || !window.google?.accounts?.oauth2) return;
+    if(this.client && this.clientId===id) return;
+    this.clientId=id;
+    this.client=google.accounts.oauth2.initTokenClient({ client_id:id, scope:"https://www.googleapis.com/auth/drive.file",
+      callback:r=>{ const w=this.waiting; this.waiting=null; if(!w) return;
+        if(r.error){ w.rej(new Error("Google sign-in: "+r.error)); return; }
+        this.token=r.access_token; this.expires=Date.now()+(r.expires_in-60)*1000;
+        localStorage.setItem(TOKEN_KEY,JSON.stringify({t:this.token,exp:this.expires})); localStorage.setItem(CONSENT_KEY,"1"); w.res(); },
+      error_callback:e=>{ const w=this.waiting; this.waiting=null; w?.rej(new Error(e.type==="popup_closed"?"Sign-in window closed":e.type==="popup_failed_to_open"?"Allow pop-ups for this site, then tap again":"Google sign-in failed: "+(e.message||e.type))); } });
+  },
+  requestToken(prompt){
+    return new Promise((res,rej)=>{ this.waiting={res,rej}; this.client.requestAccessToken({prompt}); });
   },
   async connect(){
-    const id=S.settings.driveClientId.trim();
-    if(!id) throw new Error("Paste your Google OAuth Client ID first (see the steps below).");
+    if(!this.on()) throw new Error("Paste your Google OAuth Client ID first (see the steps below).");
     if(location.protocol==="file:") throw new Error("Google sign-in doesn't work for a file opened from your phone. Open the website address instead.");
-    await this.loadLib();
-    return new Promise((res,rej)=>{
-      this.client=google.accounts.oauth2.initTokenClient({ client_id:id, scope:"https://www.googleapis.com/auth/drive.file",
-        callback:r=>{ if(r.error){ rej(new Error("Google sign-in: "+r.error)); return; } this.token=r.access_token; this.expires=Date.now()+(r.expires_in-60)*1000; res(); },
-        error_callback:e=>rej(new Error(e.type==="popup_closed"?"Sign-in window closed":"Google sign-in failed: "+(e.message||e.type))) });
-      this.client.requestAccessToken({prompt:this.token?"":"consent"});
-    });
+    if(!this.client){ await this.loadLib(); this.initClient(); }
+    await this.requestToken(localStorage.getItem(CONSENT_KEY)?"":"consent");
   },
-  ready(){ return this.token && Date.now()<this.expires; },
+  ready(){ return !!this.token && Date.now()<this.expires; },
+  forget(){ this.token=null; this.expires=0; localStorage.removeItem(TOKEN_KEY); },
   async api(url, opts={}){
     const r=await fetch(url,{...opts, headers:{...(opts.headers||{}), Authorization:"Bearer "+this.token}});
-    if(r.status===401){ this.token=null; throw new Error("Google sign-in expired. Tap Connect again."); }
+    if(r.status===401){ this.forget(); throw new Error("Google sign-in expired. Tap the cloud or Back up now to sign in again."); }
     if(!r.ok){ const j=await r.json().catch(()=>({})); throw new Error(j.error?.message||("Drive error "+r.status)); }
     return r;
   },
@@ -874,9 +906,32 @@ const Drive = {
     const j=await (await this.api(`https://www.googleapis.com/drive/v3/files?q=${q}&spaces=drive&fields=files(id,modifiedTime)&orderBy=modifiedTime desc`)).json();
     return j.files?.[0]?.id||"";
   },
+  changed(){ // called after every change to the lists
+    if(!this.auto()) return;
+    this.setSync("pending"); this.schedule(DRIVE_DELAY);
+  },
+  schedule(ms){ clearTimeout(this.timer); this.timer=setTimeout(()=>this.backup(true),ms); },
+  setSync(v){ this.sync=v; this.paint(); setDriveStatus(); },
+  paint(){
+    const b=$("#driveBtn"); if(!b) return;
+    const show=this.on() && S.settings.driveAuto && (S.settings.driveFileId || this.ready());
+    b.hidden=!show; if(!show) return;
+    const bad=this.sync==="failed"||this.sync==="signedout";
+    b.innerHTML = this.sync==="saved" ? I.cloudDone : bad ? I.cloudOff : I.cloud;
+    b.style.color = bad ? "#FFB74D" : "rgba(255,255,255,.75)";
+    b.title = this.sync==="saved" ? "Saved to Google Drive" : this.sync==="signedout" ? "Google sign-in ran out. Tap to sign in and save"
+      : this.sync==="failed" ? "Not saved to Google Drive. Tap to try again" : "Saving to Google Drive…";
+  },
   async backup(quiet=false){
+    clearTimeout(this.timer);
+    if(this.busy){ this.again=true; return; }
+    this.busy=true;
     try{
-      if(!this.ready()){ if(quiet){ setDriveStatus("Signed out — tap Back up now to sign in again"); return; } await this.connect(); }
+      if(!this.ready()){
+        if(quiet){ this.setSync("signedout"); return; }
+        await this.connect();
+      }
+      this.setSync("saving");
       const body=backupJson(); let id=await this.findFile();
       if(id){
         try{ await this.api(`https://www.googleapis.com/upload/drive/v3/files/${id}?uploadType=media`,{method:"PATCH",headers:{"Content-Type":"application/json"},body}); }
@@ -889,8 +944,24 @@ const Drive = {
         id=(await (await this.api("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id",{method:"POST",body:fd})).json()).id;
       }
       S.settings.driveFileId=id; S.settings.driveLast=Date.now(); save(false);
-      setDriveStatus(); if(!quiet) notice("Backed up to Google Drive");
-    }catch(e){ if(!quiet) notice(e.message); setDriveStatus(e.message); }
+      this.setSync(this.again?"pending":"saved"); if(!quiet) notice("Saved to Google Drive");
+    }catch(e){
+      if(!quiet) notice(e.message);
+      this.setSync(this.ready()?"failed":"signedout"); setDriveStatus(e.message);
+      if(this.ready() && S.settings.driveAuto) this.schedule(DRIVE_RETRY); // try again by itself
+    }finally{
+      this.busy=false;
+      if(this.again){ this.again=false; this.schedule(500); }
+    }
+  },
+  flush(){ // the page is being closed or hidden: send what isn't saved yet
+    if(this.sync==="saved" || !this.ready() || !S.settings.driveFileId) return;
+    clearTimeout(this.timer);
+    const body=backupJson();
+    if(body.length>60000){ this.backup(true); return; } // too big for a background request
+    fetch(`https://www.googleapis.com/upload/drive/v3/files/${S.settings.driveFileId}?uploadType=media`,
+      {method:"PATCH",keepalive:true,headers:{"Content-Type":"application/json",Authorization:"Bearer "+this.token},body})
+      .then(r=>{ if(r.ok){ S.settings.driveLast=Date.now(); localStorage.setItem(LS_KEY, JSON.stringify(S)); this.setSync("saved"); } }).catch(()=>{});
   },
   async restore(){
     try{
@@ -903,7 +974,10 @@ const Drive = {
 function setDriveStatus(err){
   const el=$("#driveStatus"); if(!el) return;
   const st=S.settings;
-  el.textContent = err ? err : (st.driveLast ? "Last backup: "+new Date(st.driveLast).toLocaleString() : (Drive.ready()?"Connected. Not backed up yet.":"Not connected"));
+  el.textContent = err ? err
+    : Drive.sync==="signedout" && st.driveFileId ? "Google sign-in ran out — tap Back up now (or the cloud at the top) to continue."
+    : Drive.sync==="pending"||Drive.sync==="saving" ? "Saving…"
+    : st.driveLast ? "Saved to Drive: "+new Date(st.driveLast).toLocaleString() : (Drive.ready()?"Connected. Not saved yet.":"Not connected");
 }
 
 // ======================================================= print / PDF
@@ -953,10 +1027,10 @@ function renderSettings(){
     <div class="hint" style="margin-top:4px">${({FILL:"The colour fills the whole row.",OUTLINE:"A coloured border around the row, thick on the left.",STRIPE:"Just a coloured circle and a thin stripe."})[st.colorStyle]}</div>
   </div>
   <div class="card"><h3>Google Drive backup</h3>
-    <p class="hint">Keep a copy of all your lists in your own Google Drive (file <b>daily-lists-backup.json</b>). The website can only see the file it creates.</p>
+    <p class="hint">Every change you make (adding, ticking, deleting…) is saved by itself to your own Google Drive, in the file <b>daily-lists-web-backup.json</b>, a few seconds later. The website can only see the file it creates. Tap <b>Back up now</b> once to start.</p>
     <input class="field" id="stClient" value="${esc(st.driveClientId)}" placeholder="Google OAuth Client ID (…apps.googleusercontent.com)">
     <div class="hint" id="driveStatus" style="margin-top:8px"></div>
-    <label class="switch"><span>Back up automatically after changes</span><input type="checkbox" id="stAuto" ${st.driveAuto?"checked":""}></label>
+    <label class="switch"><span>Save every change to Drive automatically</span><input type="checkbox" id="stAuto" ${st.driveAuto?"checked":""}></label>
     <div class="actions"><button class="btn tonal" id="stDrvUp">${I.cloud} Back up now</button><button class="btn outline" id="stDrvDown">Restore from Drive</button></div>
     <details style="margin-top:12px"><summary class="hint" style="cursor:pointer">How to get a Client ID (one time, free, ~5 minutes)</summary>
       <ol class="hint" style="padding-left:20px">
@@ -999,8 +1073,8 @@ function renderSettings(){
   el.querySelectorAll("#stStyle button").forEach(b=>{ b.classList.toggle("on",b.dataset.v===st.colorStyle);
     b.onclick=()=>{ st.colorStyle=b.dataset.v; save(); render(); renderSettings(); }; });
   bind("#stBin","click",openBin);
-  bind("#stClient","input",e=>{st.driveClientId=e.target.value.trim();save(false);});
-  bind("#stAuto","change",e=>{st.driveAuto=e.target.checked;save(false);});
+  bind("#stClient","input",e=>{st.driveClientId=e.target.value.trim();save(false); if(Drive.on()) Drive.loadLib().then(()=>Drive.initClient()).catch(()=>{}); });
+  bind("#stAuto","change",e=>{st.driveAuto=e.target.checked;save(false);Drive.paint();});
   bind("#stDrvUp","click",()=>Drive.backup(false));
   bind("#stDrvDown","click",()=>Drive.restore());
   bind("#stKey","input",e=>{st.geminiKey=e.target.value.trim();save(false);});
@@ -1019,10 +1093,11 @@ $("#fileBg").onchange=async e=>{ const f=e.target.files[0]; e.target.value=""; i
 $("#darkBtn").onclick=()=>{ S.settings.darkMode=!isDark(); commit(); };
 $("#newListBtn").onclick=()=>openListDialog(null);
 $("#binBtn").onclick=openBin;
+$("#driveBtn").onclick=()=>Drive.backup(false);
 $("#settingsBtn").onclick=openSettings;
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change",render);
 
-applyBackground(); render();
+applyBackground(); render(); Drive.init();
 requestAnimationFrame(()=>{ const w=$("#board .col")?.offsetWidth+10||0; $("#board").scrollLeft=(S.currentPage||0)*w; renderDots(); });
 if("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>

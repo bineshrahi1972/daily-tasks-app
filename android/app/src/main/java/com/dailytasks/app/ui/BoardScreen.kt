@@ -69,6 +69,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
+import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.outlined.CloudOff
+import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.foundation.layout.offset
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.ui.Modifier
@@ -116,6 +119,8 @@ fun BoardScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
                 onToggleDark = { vm.updateSettings { it.copy(darkMode = !dark) } },
                 onAddList = { showAddList = true }, onSettings = onOpenSettings,
                 onBin = { vm.binOpen = true }, binCount = data.bin.size,
+                drive = if (settings.driveUri != null && settings.driveAuto) vm.driveSync else null,
+                onDrive = { vm.backupToDrive() },
             )
 
             val pagerState = rememberPagerState(
@@ -189,7 +194,10 @@ fun BoardScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
 }
 
 @Composable
-private fun TopBar(title: String, dark: Boolean, onToggleDark: () -> Unit, onAddList: () -> Unit, onSettings: () -> Unit, onBin: () -> Unit = {}, binCount: Int = 0) {
+private fun TopBar(
+    title: String, dark: Boolean, onToggleDark: () -> Unit, onAddList: () -> Unit, onSettings: () -> Unit,
+    onBin: () -> Unit = {}, binCount: Int = 0, drive: DriveSync? = null, onDrive: () -> Unit = {},
+) {
     Box(
         Modifier
             .fillMaxWidth()
@@ -200,15 +208,39 @@ private fun TopBar(title: String, dark: Boolean, onToggleDark: () -> Unit, onAdd
             Modifier.fillMaxWidth().height(52.dp).padding(start = 18.dp, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+          Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 title,
                 color = Color.White,
                 fontSize = 22.sp,
                 fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f, fill = false),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (drive != null) {
+                // small cloud: saved / saving / not saved (tap to try again)
+                Box(
+                    Modifier.padding(start = 4.dp).size(32.dp).clip(CircleShape).clickable(onClick = onDrive),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        when (drive) {
+                            DriveSync.SAVED -> Icons.Outlined.CloudDone
+                            DriveSync.FAILED -> Icons.Outlined.CloudOff
+                            else -> Icons.Outlined.CloudUpload
+                        },
+                        when (drive) {
+                            DriveSync.SAVED -> "Saved to Google Drive"
+                            DriveSync.FAILED -> "Not saved to Google Drive, tap to try again"
+                            else -> "Saving to Google Drive"
+                        },
+                        tint = if (drive == DriveSync.FAILED) Color(0xFFFFB74D) else Color.White.copy(alpha = 0.75f),
+                        modifier = Modifier.size(17.dp),
+                    )
+                }
+            }
+          }
             IconButton(onClick = onToggleDark) {
                 Icon(
                     if (dark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,

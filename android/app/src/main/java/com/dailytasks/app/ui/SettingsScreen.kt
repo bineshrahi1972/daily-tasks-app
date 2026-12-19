@@ -201,7 +201,8 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                     if (s.driveUri == null) {
                         Text(
                             "Keep a copy of all your lists in your own Google Drive. Tap Connect, choose \"Drive\" " +
-                                "in the menu, pick a folder and tap Save. The app then updates that file by itself.",
+                                "in the menu, pick a folder and tap Save. After that every change (adding, ticking, deleting…) " +
+                                "is saved to that file by itself within a few seconds.",
                             fontSize = 13.sp, color = Muted,
                         )
                         Spacer(Modifier.height(8.dp))
@@ -223,7 +224,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                                 )
                             }
                         }
-                        SwitchRow("Back up automatically after changes", s.driveAuto) { v ->
+                        SwitchRow("Save every change to Drive automatically", s.driveAuto) { v ->
                             vm.updateSettings { it.copy(driveAuto = v) }
                         }
                         Spacer(Modifier.height(8.dp))

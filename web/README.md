@@ -19,6 +19,9 @@ Client ID" shows the steps:
    *Authorised JavaScript origins* (e.g. `https://yourname.github.io`).
 5. Paste the Client ID into Settings and tap **Back up now**.
 
-The site only asks for the `drive.file` permission: it can see only the `daily-lists-backup.json` file it
+From then on every change is saved by itself to `daily-lists-web-backup.json` a few seconds later (a cloud next to
+the title shows the state). Google sign-in lasts about an hour; it is kept across reloads and renewed on your next tap.
+
+The site only asks for the `drive.file` permission: it can see only the `daily-lists-web-backup.json` file it
 creates, nothing else in your Drive. Google sign-in needs the page to be served over https (not opened as a
 local file).

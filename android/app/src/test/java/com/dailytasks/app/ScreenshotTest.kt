@@ -115,7 +115,7 @@ class ScreenshotTest {
         listOf("Onion" to 0xFFEF5350L, "Petrol" to 0xFF66BB6AL, "Bread" to 0xFFFFCA28L).forEach { (t, c) ->
             vm.updateItem(shop.items.first { it.text == t }.id) { it.copy(color = c) }
         }
-        vm.updateSettings { it.copy(colorStyle = com.dailytasks.app.data.ColorStyle.OUTLINE) }
+        vm.updateSettings { it.copy(colorStyle = com.dailytasks.app.data.ColorStyle.OUTLINE, driveUri = "content://x/y") }
         compose.setContent { AppTheme { BoardScreen(vm) {} } }
         compose.onRoot().captureRoboImage("../../screens/outline.png")
     }

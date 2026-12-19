@@ -47,5 +47,6 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         vm.saveNow()
+        vm.flushDrive()
     }
 }

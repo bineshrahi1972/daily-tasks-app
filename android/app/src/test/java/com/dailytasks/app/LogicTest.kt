@@ -127,6 +127,33 @@ class LogicTest {
         assertEquals(null, vm.data.settings.driveUri)
     }
 
+    @Test fun everyChangeIsSavedToDriveByItself() {
+        val vm = MainViewModel(ApplicationProvider.getApplicationContext())
+        val f = java.io.File.createTempFile("drive", ".json")
+        vm.connectDrive(android.net.Uri.fromFile(f))
+        waitFor { vm.driveSync == com.dailytasks.app.ui.DriveSync.SAVED && f.length() > 0 }
+        val shop = vm.data.lists[0].id
+        fun settle(check: () -> Boolean) {
+            val end = System.currentTimeMillis() + 10_000
+            while (!check() && System.currentTimeMillis() < end) {
+                org.robolectric.shadows.ShadowLooper.idleMainLooper(1, java.util.concurrent.TimeUnit.SECONDS); Thread.sleep(30)
+            }
+            assert(check())
+        }
+        vm.addItems(shop, "Pineapple")                                   // add
+        assertEquals(com.dailytasks.app.ui.DriveSync.PENDING, vm.driveSync)
+        settle { f.readText().contains("Pineapple") && vm.driveSync == com.dailytasks.app.ui.DriveSync.SAVED }
+        val id = vm.data.lists[0].items.first { it.text == "Pineapple" }.id
+        vm.toggleDone(id)                                                // tick
+        settle { com.dailytasks.app.data.appFromJson(org.json.JSONObject(f.readText())).lists[0].items.first { it.id == id }.done }
+        vm.deleteItem(id)                                                // delete
+        vm.flushDrive()                                                  // app closed: saved straight away
+        settle { com.dailytasks.app.data.appFromJson(org.json.JSONObject(f.readText())).lists[0].items.none { it.id == id } &&
+            vm.driveSync == com.dailytasks.app.ui.DriveSync.SAVED }
+        vm.setPage(1)                                                    // just swiping pages doesn't upload
+        assertEquals(com.dailytasks.app.ui.DriveSync.SAVED, vm.driveSync)
+    }
+
     @Test fun recycleBinRestoresItemsSubItemsAndLists() {
         val vm = MainViewModel(ApplicationProvider.getApplicationContext())
         vm.emptyBin()

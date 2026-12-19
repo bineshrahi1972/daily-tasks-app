@@ -2,7 +2,7 @@
 
 Thin, colourful lists over your own background photo.
 
-**Install:** copy `release/DailyLists-1.6.apk` to your phone and open it (allow "install unknown apps").
+**Install:** copy `release/DailyLists-1.7.apk` to your phone and open it (allow "install unknown apps").
 
 ## Features
 - Several lists side by side (swipe left/right): **Shopping** lists and **Tasks** lists, `+` to add more
@@ -21,7 +21,7 @@ Thin, colourful lists over your own background photo.
 - **Recycle bin** (bin icon in the top bar): deleted items, sub-items and lists are kept for 30 days and can be
   restored to where they were; every delete also shows an **Undo** button
 - Backup: save, send (email/Drive/chat) and restore; API keys are never included
-- **Google Drive backup:** Settings → Google Drive backup → Connect, pick a folder in your Drive. The app keeps `daily-lists-backup.json` there up to date (automatic after changes, or Back up now) and can restore from it
+- **Google Drive backup:** Settings → Google Drive backup → Connect, pick a folder in your Drive. After that **every change** (add, tick, delete, colour…) is saved to `daily-lists-backup.json` by itself within ~3 seconds, and straight away when you leave the app; it retries if the internet is off. A small cloud next to the title shows saved / saving / not saved (tap it to save now)
 - Print any list or all lists, or save as PDF (sample: screens/print-sample.pdf)
 - English only
 
