@@ -22,6 +22,16 @@ class LogicTest {
         assertEquals(listOf("Aldi", "Coles"), p.offers.map { it.store })
     }
 
+    @Test fun inkSurvivesSaveAndLoad() {
+        val vm = MainViewModel(ApplicationProvider.getApplicationContext())
+        val ink = com.dailytasks.app.data.InkData(listOf(floatArrayOf(1f, 2f, 3.5f, 4f)))
+        vm.addInkItem(vm.data.lists[1].id, ink, "call mum")
+        val json = com.dailytasks.app.data.appToJson(vm.data)
+        val back = com.dailytasks.app.data.appFromJson(json)
+        val item = back.lists[1].items.first { it.text == "Call mum" }
+        assertEquals(listOf(1f, 2f, 3.5f, 4f), item.ink!!.strokes[0].toList())
+    }
+
     @Test fun notFound() {
         assertEquals(PriceStatus.NOT_FOUND, PriceFinder.parse("{\"best\":null,\"offers\":[],\"note\":\"x\"}").status)
     }

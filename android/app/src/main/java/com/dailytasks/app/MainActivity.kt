@@ -29,7 +29,8 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         setContent {
-            AppTheme {
+            val dark = vm.data.settings.darkMode ?: androidx.compose.foundation.isSystemInDarkTheme()
+            AppTheme(dark = dark) {
                 var settingsOpen by rememberSaveable { mutableStateOf(false) }
                 AnimatedContent(
                     targetState = settingsOpen,

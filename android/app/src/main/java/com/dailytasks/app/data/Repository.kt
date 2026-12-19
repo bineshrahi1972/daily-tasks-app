@@ -73,7 +73,21 @@ private fun itemToJson(i: Item): JSONObject = JSONObject().apply {
     put("expanded", i.expanded)
     put("sub", JSONArray().apply { i.subItems.forEach { put(itemToJson(it)) } })
     put("price", i.price?.let { priceToJson(it) } ?: JSONObject.NULL)
+    put("ink", i.ink?.let { ink ->
+        JSONArray().apply {
+            ink.strokes.forEach { s ->
+                put(JSONArray().apply { s.forEach { v -> put(Math.round(v * 10) / 10.0) } })
+            }
+        }
+    } ?: JSONObject.NULL)
 }
+
+private fun inkFromJson(a: JSONArray): InkData = InkData(
+    (0 until a.length()).map { i ->
+        val s = a.getJSONArray(i)
+        FloatArray(s.length()) { k -> s.getDouble(k).toFloat() }
+    }
+)
 
 private fun itemFromJson(j: JSONObject): Item {
     val sub = j.optJSONArray("sub")
@@ -85,6 +99,7 @@ private fun itemFromJson(j: JSONObject): Item {
         expanded = j.optBoolean("expanded", true),
         subItems = (0 until (sub?.length() ?: 0)).map { itemFromJson(sub!!.getJSONObject(it)) },
         price = j.optJSONObject("price")?.let { priceFromJson(it) },
+        ink = j.optJSONArray("ink")?.let { inkFromJson(it) }?.takeIf { !it.isEmpty },
     )
 }
 
@@ -118,6 +133,7 @@ private fun settingsToJson(s: Settings) = JSONObject().apply {
     put("backgroundDim", s.backgroundDim.toDouble())
     put("splitVoice", s.splitVoice)
     put("fillColor", s.fillColor)
+    put("darkMode", s.darkMode ?: JSONObject.NULL)
 }
 
 private fun settingsFromJson(j: JSONObject): Settings {
@@ -140,6 +156,7 @@ private fun settingsFromJson(j: JSONObject): Settings {
         backgroundDim = j.optDouble("backgroundDim", d.backgroundDim.toDouble()).toFloat(),
         splitVoice = j.optBoolean("splitVoice", d.splitVoice),
         fillColor = j.optBoolean("fillColor", d.fillColor),
+        darkMode = if (j.has("darkMode") && !j.isNull("darkMode")) j.getBoolean("darkMode") else null,
     )
 }
 

@@ -26,6 +26,11 @@ data class PriceInfo(
     val updatedAt: Long = 0L,
 )
 
+/** Handwriting: each stroke is x0,y0,x1,y1,... in dp. */
+class InkData(val strokes: List<FloatArray>) {
+    val isEmpty get() = strokes.isEmpty()
+}
+
 data class Item(
     val id: String = newId(),
     val text: String,
@@ -35,6 +40,8 @@ data class Item(
     val subItems: List<Item> = emptyList(),
     val expanded: Boolean = true,
     val price: PriceInfo? = null,
+    /** When set the row shows the user's own handwriting; [text] holds the recognised words. */
+    val ink: InkData? = null,
 )
 
 data class TaskList(
@@ -70,6 +77,8 @@ data class Settings(
     val splitVoice: Boolean = true,
     /** true = colour fills the whole row, false = coloured circle + side stripe */
     val fillColor: Boolean = true,
+    /** null = follow the phone, true = night, false = day */
+    val darkMode: Boolean? = null,
 ) {
     val activeKey: String get() = if (provider == AiProvider.GEMINI) geminiKey else openAiKey
     val storeList: List<String>

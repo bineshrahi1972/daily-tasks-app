@@ -146,6 +146,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         ) newItems.forEach { fetchPrice(it.id) }
     }
 
+    fun addInkItem(listId: String, ink: com.dailytasks.app.data.InkData, text: String, parentId: String? = null) {
+        val item = Item(text = text.trim().replaceFirstChar { it.uppercase() }, ink = ink)
+        updateList(listId) { l ->
+            if (parentId == null) l.copy(items = insertActive(l.items, item))
+            else l.copy(items = mapItem(l.items, parentId) { p ->
+                p.copy(subItems = insertActive(p.subItems, item), expanded = true)
+            })
+        }
+        val list = data.lists.firstOrNull { it.id == listId } ?: return
+        if (parentId == null && item.text.isNotBlank() && list.type == ListType.SHOPPING &&
+            data.settings.autoPrice && data.settings.activeKey.isNotBlank()
+        ) fetchPrice(item.id)
+    }
+
     private fun splitSpoken(text: String): List<String> =
         text.split(Regex("\\s*(?:,|\\band then\\b|\\band\\b|\\bthen\\b)\\s*", RegexOption.IGNORE_CASE))
             .map { it.trim() }.filter { it.isNotEmpty() }

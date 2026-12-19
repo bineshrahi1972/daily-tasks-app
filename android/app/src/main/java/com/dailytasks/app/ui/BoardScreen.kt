@@ -42,6 +42,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.Draw
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.KeyboardArrowRight
@@ -103,9 +106,14 @@ fun BoardScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
     var priceItemId by rememberSaveable { mutableStateOf<String?>(null) }
 
     Box(Modifier.fillMaxSize()) {
-        AppBackground(settings.backgroundPath, settings.backgroundDim)
+        val dark = LocalPalette.current.dark
+        AppBackground(settings.backgroundPath, settings.backgroundDim + if (dark) 0.25f else 0f)
         Column(Modifier.fillMaxSize().imePadding()) {
-            TopBar(settings.title, onAddList = { showAddList = true }, onSettings = onOpenSettings)
+            TopBar(
+                settings.title, dark = dark,
+                onToggleDark = { vm.updateSettings { it.copy(darkMode = !dark) } },
+                onAddList = { showAddList = true }, onSettings = onOpenSettings,
+            )
 
             val pagerState = rememberPagerState(
                 initialPage = data.currentPage.coerceIn(0, data.lists.size)
@@ -178,7 +186,7 @@ fun BoardScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
 }
 
 @Composable
-private fun TopBar(title: String, onAddList: () -> Unit, onSettings: () -> Unit) {
+private fun TopBar(title: String, dark: Boolean, onToggleDark: () -> Unit, onAddList: () -> Unit, onSettings: () -> Unit) {
     Box(
         Modifier
             .fillMaxWidth()
@@ -198,6 +206,13 @@ private fun TopBar(title: String, onAddList: () -> Unit, onSettings: () -> Unit)
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            IconButton(onClick = onToggleDark) {
+                Icon(
+                    if (dark) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                    if (dark) "Day mode" else "Night mode",
+                    tint = Color.White, modifier = Modifier.size(20.dp),
+                )
+            }
             IconButton(onClick = onAddList) {
                 Icon(Icons.Outlined.Add, "New list", tint = Color.White, modifier = Modifier.size(22.dp))
             }
@@ -264,6 +279,7 @@ private fun ListColumn(
     var menuOpen by remember { mutableStateOf(false) }
     var renameOpen by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
+    var penOpen by remember { mutableStateOf(false) }
 
     val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         val text = res.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
@@ -397,6 +413,16 @@ private fun ListColumn(
             onStop = { adding = false },
             onAdd = { vm.addItems(list.id, it) },
             onVoice = startVoice,
+            onPen = { penOpen = true },
+        )
+    }
+
+    if (penOpen) {
+        HandwritingSheet(
+            title = "Write in ${list.name}",
+            onDismiss = { penOpen = false },
+            onAddInk = { ink, text -> vm.addInkItem(list.id, ink, text) },
+            onAddText = { vm.addItems(list.id, it) },
         )
     }
 
@@ -425,6 +451,7 @@ private fun AddRow(
     onStop: () -> Unit,
     onAdd: (String) -> Unit,
     onVoice: () -> Unit,
+    onPen: () -> Unit,
 ) {
     if (!adding) {
         Row(
@@ -443,6 +470,9 @@ private fun AddRow(
                 Text("Add", color = accent, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             }
             Spacer(Modifier.weight(1f))
+            IconButton(onClick = onPen) {
+                Icon(Icons.Outlined.Draw, "Write by hand", tint = InkDark.copy(alpha = 0.75f), modifier = Modifier.size(20.dp))
+            }
             IconButton(onClick = onVoice) {
                 Icon(Icons.Outlined.Mic, "Add by voice", tint = InkDark.copy(alpha = 0.75f), modifier = Modifier.size(20.dp))
             }
@@ -459,7 +489,7 @@ private fun AddRow(
                 Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color.White)
+                    .background(LocalPalette.current.row)
                     .border(1.dp, accent.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
                     .padding(horizontal = 12.dp, vertical = 9.dp)
             ) {
@@ -479,6 +509,9 @@ private fun AddRow(
                     }),
                     modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 )
+            }
+            IconButton(onClick = onPen) {
+                Icon(Icons.Outlined.Draw, "Write by hand", tint = InkDark.copy(alpha = 0.75f), modifier = Modifier.size(20.dp))
             }
             IconButton(onClick = onVoice) {
                 Icon(Icons.Outlined.Mic, "Add by voice", tint = InkDark.copy(alpha = 0.75f), modifier = Modifier.size(20.dp))
@@ -562,11 +595,12 @@ fun ItemRow(
     fillColor: Boolean = true,
 ) {
     val userColor = item.color?.let { Color(it) }
-    val baseBg = if (fillColor && userColor != null) userColor else Color.White
-    val bg = if (item.done) lerp(baseBg, Color(0xFFE9ECF3), 0.45f) else baseBg
+    val pal = LocalPalette.current
+    val baseBg = if (fillColor && userColor != null) userColor else pal.row
+    val bg = if (item.done) lerp(baseBg, pal.card.copy(alpha = 1f), 0.45f) else baseBg
     val fg = baseBg.contentColor()
     val checkColor = when {
-        userColor == null -> if (item.done) accent else Color(0xFF7A8396)
+        userColor == null -> if (item.done) accent else pal.check
         fillColor -> fg
         else -> userColor
     }
@@ -595,7 +629,17 @@ fun ItemRow(
                 onClick = onToggle,
             )
             Spacer(Modifier.width(4.dp))
-            Text(
+            val ink = item.ink
+            if (ink != null) {
+                Box(Modifier.weight(1f).padding(vertical = 3.dp)) {
+                    InkView(
+                        ink = ink,
+                        color = if (item.done) fg.copy(alpha = 0.5f) else fg,
+                        height = (height - 10).coerceAtLeast(16).dp,
+                        strike = item.done,
+                    )
+                }
+            } else Text(
                 item.text,
                 fontSize = textSize.sp,
                 fontWeight = FontWeight.Medium,

@@ -68,6 +68,31 @@ class ScreenshotTest {
         captureScreenRoboImage("../../screens/edit.png")
     }
 
+    private fun fakeInk(): com.dailytasks.app.data.InkData {
+        // a wavy "handwritten" scribble plus a dot, in dp
+        val wave = FloatArray(120) { i -> if (i % 2 == 0) (i / 2) * 2.2f else 20f + 9f * kotlin.math.sin((i / 2) * 0.45f) }
+        val loop = FloatArray(40) { i -> val a = (i / 2) * 0.33f; if (i % 2 == 0) 150f + 8f * kotlin.math.cos(a) else 20f + 10f * kotlin.math.sin(a) }
+        return com.dailytasks.app.data.InkData(listOf(wave, loop, floatArrayOf(175f, 8f)))
+    }
+
+    @Test fun nightWithHandwriting() {
+        val vm = vmWithPrices()
+        vm.updateSettings { it.copy(darkMode = true) }
+        vm.addInkItem(vm.data.lists[0].id, fakeInk(), "milk")
+        compose.setContent { AppTheme(dark = true) { BoardScreen(vm) {} } }
+        compose.onRoot().captureRoboImage("../../screens/night.png")
+    }
+
+    @Test fun handwritingPad() {
+        compose.setContent {
+            AppTheme {
+                com.dailytasks.app.ui.HandwritingSheet("Write in Shop", {}, { _, _ -> }, {})
+            }
+        }
+        compose.waitForIdle()
+        captureScreenRoboImage("../../screens/pen.png")
+    }
+
     @Test fun settings() {
         val vm = MainViewModel(ApplicationProvider.getApplicationContext())
         compose.setContent { AppTheme { SettingsScreen(vm) {} } }

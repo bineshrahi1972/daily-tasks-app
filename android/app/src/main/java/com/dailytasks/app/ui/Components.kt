@@ -32,6 +32,10 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -64,14 +68,54 @@ import java.util.Locale
 
 val Navy = Color(0xFF0B1E3F)
 val Accent = Color(0xFF2F6BFF)
-val InkDark = Color(0xFF1E2430)
-val Muted = Color(0xFF8A93A6)
-val CardSurface = Color(0xF2F3F5FA)
+private val InkConst = Color(0xFF1E2430)
+
+/** Colours that change between day and night mode. */
+data class Palette(
+    val dark: Boolean,
+    val card: Color,
+    val row: Color,
+    val text: Color,
+    val muted: Color,
+    val sheet: Color,
+    val subtle: Color,
+    val divider: Color,
+    val check: Color,
+    val best: Color,
+)
+
+val DayPalette = Palette(
+    dark = false, card = Color(0xF2F3F5FA), row = Color.White, text = InkConst, muted = Color(0xFF8A93A6),
+    sheet = Color(0xFFF7F8FC), subtle = Color(0xFFF3F5FA), divider = Color(0x14000000),
+    check = Color(0xFF7A8396), best = Color(0xFFE8F5E9),
+)
+val NightPalette = Palette(
+    dark = true, card = Color(0xF0141925), row = Color(0xFF222938), text = Color(0xFFE6EAF2), muted = Color(0xFF8E98AC),
+    sheet = Color(0xFF181D29), subtle = Color(0xFF262D3C), divider = Color(0x22FFFFFF),
+    check = Color(0xFF8E98AC), best = Color(0xFF1E3A2A),
+)
+
+val LocalPalette = staticCompositionLocalOf { DayPalette }
+
+val InkDark: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.text
+val Muted: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.muted
+val CardSurface: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.card
 
 @Composable
-fun AppTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = lightColorScheme(
+fun AppTheme(dark: Boolean = false, content: @Composable () -> Unit) {
+    val scheme = if (dark) darkColorScheme(
+        primary = Color(0xFF7FA2FF),
+        onPrimary = Color(0xFF0B1E3F),
+        secondary = Color(0xFF9FA8DA),
+        secondaryContainer = Color(0xFF2A3656),
+        onSecondaryContainer = Color(0xFFDCE6FF),
+        primaryContainer = Color(0xFF2A3656),
+        surface = NightPalette.sheet,
+        background = NightPalette.sheet,
+        surfaceContainerHigh = Color(0xFF222938),
+        surfaceContainerHighest = Color(0xFF2A3242),
+        onSurface = NightPalette.text,
+    ) else lightColorScheme(
             primary = Accent,
             secondary = Color(0xFF5C6BC0),
             secondaryContainer = Color(0xFFDCE6FF),
@@ -80,14 +124,15 @@ fun AppTheme(content: @Composable () -> Unit) {
             surfaceContainerHighest = Color(0xFFE6EAF4),
             surface = Color(0xFFF7F8FC),
             background = Color(0xFFF7F8FC),
-            onSurface = InkDark,
-        ),
-        content = content,
-    )
+            onSurface = InkConst,
+        )
+    CompositionLocalProvider(LocalPalette provides if (dark) NightPalette else DayPalette) {
+        MaterialTheme(colorScheme = scheme, content = content)
+    }
 }
 
 fun Long?.toColorOr(default: Color) = if (this == null) default else Color(this)
-fun Color.contentColor(): Color = if (luminance() > 0.55f) InkDark else Color.White
+fun Color.contentColor(): Color = if (luminance() > 0.55f) InkConst else Color(0xFFF2F4F8)
 fun formatPrice(p: Double?) = if (p == null) "—" else String.format(Locale.US, "$%.2f", p)
 
 val PALETTE: List<Long> = listOf(

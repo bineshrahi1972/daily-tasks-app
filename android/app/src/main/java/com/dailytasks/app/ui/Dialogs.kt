@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Draw
 import androidx.compose.material.icons.outlined.DragIndicator
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.ShoppingCart
@@ -80,7 +82,7 @@ fun ItemEditSheet(vm: MainViewModel, itemId: String, onDismiss: () -> Unit, onSh
     val haptic = LocalHapticFeedback.current
     val isTopLevel = list.items.any { it.id == itemId }
 
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = Color(0xFFF7F8FC)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = LocalPalette.current.sheet) {
         Column(
             Modifier
                 .fillMaxWidth()
@@ -89,10 +91,27 @@ fun ItemEditSheet(vm: MainViewModel, itemId: String, onDismiss: () -> Unit, onSh
                 .padding(bottom = 16.dp)
                 .navigationBarsPadding()
         ) {
+            item.ink?.let { ink ->
+                SectionLabel("Your handwriting")
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(LocalPalette.current.row)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.weight(1f)) { InkView(ink, InkDark, 48.dp) }
+                    TextButton(onClick = { vm.updateItem(itemId) { it.copy(ink = null) } }, enabled = item.text.isNotBlank()) {
+                        Text("Show as text")
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+            }
             OutlinedTextField(
                 value = item.text,
                 onValueChange = { t -> vm.updateItem(itemId) { it.copy(text = t) } },
-                label = { Text("Item") },
+                label = { Text(if (item.ink != null) "Recognised text (used for price search)" else "Item") },
                 singleLine = false,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth(),
@@ -114,7 +133,7 @@ fun ItemEditSheet(vm: MainViewModel, itemId: String, onDismiss: () -> Unit, onSh
                                     Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(8.dp))
-                                        .background(if (isDragging) Color(0xFFE8EEFF) else Color.White)
+                                        .background(if (isDragging) LocalPalette.current.subtle else LocalPalette.current.row)
                                         .heightIn(min = 36.dp)
                                         .padding(end = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -124,9 +143,11 @@ fun ItemEditSheet(vm: MainViewModel, itemId: String, onDismiss: () -> Unit, onSh
                                         tint = Muted,
                                         modifier = Modifier.draggableHandle().padding(start = 6.dp).size(18.dp),
                                     )
-                                    ThinCheck(sub.done, if (sub.done) Accent else Color(0xFF7A8396), 16.dp,
+                                    ThinCheck(sub.done, if (sub.done) Accent else LocalPalette.current.check, 16.dp,
                                         onClick = { vm.toggleDone(sub.id) })
-                                    Text(
+                                    if (sub.ink != null) Box(Modifier.weight(1f)) {
+                                        InkView(sub.ink, if (sub.done) Muted else InkDark, 26.dp, strike = sub.done)
+                                    } else Text(
                                         sub.text,
                                         fontSize = 14.sp,
                                         textDecoration = if (sub.done) TextDecoration.LineThrough else null,
@@ -141,6 +162,15 @@ fun ItemEditSheet(vm: MainViewModel, itemId: String, onDismiss: () -> Unit, onSh
                     Spacer(Modifier.height(6.dp))
                 }
                 var subText by remember { mutableStateOf("") }
+                var subPen by remember { mutableStateOf(false) }
+                if (subPen) {
+                    HandwritingSheet(
+                        title = "Sub-item for ${item.text.ifBlank { "this item" }}",
+                        onDismiss = { subPen = false },
+                        onAddInk = { ink, text -> vm.addInkItem(list.id, ink, text, parentId = itemId) },
+                        onAddText = { vm.addItems(list.id, it, parentId = itemId) },
+                    )
+                }
                 OutlinedTextField(
                     value = subText,
                     onValueChange = { subText = it },
@@ -151,9 +181,12 @@ fun ItemEditSheet(vm: MainViewModel, itemId: String, onDismiss: () -> Unit, onSh
                         if (subText.isNotBlank()) { vm.addItems(list.id, subText, parentId = itemId); subText = "" }
                     }),
                     trailingIcon = {
-                        IconButton(onClick = {
-                            if (subText.isNotBlank()) { vm.addItems(list.id, subText, parentId = itemId); subText = "" }
-                        }) { Icon(Icons.Outlined.Add, "Add sub-item") }
+                        Row {
+                            IconButton(onClick = { subPen = true }) { Icon(Icons.Outlined.Draw, "Write sub-item by hand") }
+                            IconButton(onClick = {
+                                if (subText.isNotBlank()) { vm.addItems(list.id, subText, parentId = itemId); subText = "" }
+                            }) { Icon(Icons.Outlined.Add, "Add sub-item") }
+                        }
                     },
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -165,7 +198,7 @@ fun ItemEditSheet(vm: MainViewModel, itemId: String, onDismiss: () -> Unit, onSh
             }
 
             Spacer(Modifier.height(18.dp))
-            HorizontalDivider(color = Color(0x14000000))
+            HorizontalDivider(color = LocalPalette.current.divider)
             Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (isTopLevel && vm.data.lists.size > 1) {
@@ -204,8 +237,8 @@ private fun PriceSummary(item: Item, onRefresh: () -> Unit, onDetails: () -> Uni
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(Color.White)
-            .border(1.dp, Color(0x11000000), RoundedCornerShape(12.dp))
+            .background(LocalPalette.current.row)
+            .border(1.dp, LocalPalette.current.divider, RoundedCornerShape(12.dp))
             .clickable(enabled = p?.status == PriceStatus.OK || p?.status == PriceStatus.NOT_FOUND, onClick = onDetails)
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -264,7 +297,7 @@ fun PriceDialog(item: Item, onRefresh: () -> Unit, onDismiss: () -> Unit) {
                                     .fillMaxWidth()
                                     .padding(vertical = 4.dp)
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(if (i == 0) Color(0xFFE8F5E9) else Color(0xFFF3F5FA))
+                                    .background(if (i == 0) LocalPalette.current.best else LocalPalette.current.subtle)
                                     .clickable(enabled = o.url.startsWith("http")) {
                                         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(o.url))) }
                                     }

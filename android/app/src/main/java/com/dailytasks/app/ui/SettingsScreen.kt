@@ -71,7 +71,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
     }
 
     Box(Modifier.fillMaxSize()) {
-        AppBackground(s.backgroundPath, s.backgroundDim)
+        AppBackground(s.backgroundPath, s.backgroundDim + if (LocalPalette.current.dark) 0.25f else 0f)
         Column(Modifier.fillMaxSize().imePadding()) {
             Row(
                 Modifier
@@ -101,6 +101,17 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                         value = s.title, onValueChange = { t -> vm.updateSettings { it.copy(title = t) } },
                         label = { Text("Title") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                     )
+                    SectionLabel("Day / night")
+                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                        val modes = listOf<Pair<String, Boolean?>>("Auto" to null, "Day" to false, "Night" to true)
+                        modes.forEachIndexed { i, (label, value) ->
+                            SegmentedButton(
+                                selected = s.darkMode == value,
+                                onClick = { vm.updateSettings { it.copy(darkMode = value) } },
+                                shape = SegmentedButtonDefaults.itemShape(i, modes.size),
+                            ) { Text(label) }
+                        }
+                    }
                     SectionLabel("Background image")
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilledTonalButton(onClick = {
@@ -202,7 +213,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                 }
 
                 Text(
-                    "Tips: long-press and drag an item to reorder it • tap an item to change its colour, add sub-items " +
+                    "Tips: tap the pen to write by hand (keep your handwriting or turn it into text) • long-press and drag an item to reorder it • tap an item to change its colour, add sub-items " +
                         "or move it • tap the circle to tick it off, it moves to the bottom • tap a price to compare stores.",
                     fontSize = 12.sp, color = Color.White.copy(alpha = 0.85f),
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
@@ -218,7 +229,7 @@ private fun Card(title: String, content: @Composable () -> Unit) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .background(Color(0xF7F7F8FC))
+            .background(LocalPalette.current.sheet.copy(alpha = 0.97f))
             .padding(16.dp)
     ) {
         Text(title, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = InkDark)
