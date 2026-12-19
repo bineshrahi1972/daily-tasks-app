@@ -68,14 +68,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dailytasks.app.data.Item
 import com.dailytasks.app.data.ListType
-import com.dailytasks.app.data.PriceStatus
 import sh.calvin.reorderable.ReorderableColumn
 import java.text.DateFormat
 import java.util.Date
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ItemEditSheet(vm: MainViewModel, itemId: String, onDismiss: () -> Unit, onShowPrice: () -> Unit) {
+fun ItemEditSheet(vm: MainViewModel, itemId: String, onDismiss: () -> Unit) {
     val found = vm.findItem(itemId) ?: return
     val (list, item) = found
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -111,7 +110,7 @@ fun ItemEditSheet(vm: MainViewModel, itemId: String, onDismiss: () -> Unit, onSh
             OutlinedTextField(
                 value = item.text,
                 onValueChange = { t -> vm.updateItem(itemId) { it.copy(text = t) } },
-                label = { Text(if (item.ink != null) "Recognised text (used for price search)" else "Item") },
+                label = { Text(if (item.ink != null) "Recognised text" else "Item") },
                 singleLine = false,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth(),
@@ -192,11 +191,6 @@ fun ItemEditSheet(vm: MainViewModel, itemId: String, onDismiss: () -> Unit, onSh
                 )
             }
 
-            if (isTopLevel && list.type == ListType.SHOPPING) {
-                SectionLabel("Best price")
-                PriceSummary(item, onRefresh = { vm.fetchPrice(itemId) }, onDetails = onShowPrice)
-            }
-
             Spacer(Modifier.height(18.dp))
             HorizontalDivider(color = LocalPalette.current.divider)
             Spacer(Modifier.height(10.dp))
@@ -231,120 +225,6 @@ fun ItemEditSheet(vm: MainViewModel, itemId: String, onDismiss: () -> Unit, onSh
 }
 
 @Composable
-private fun PriceSummary(item: Item, onRefresh: () -> Unit, onDetails: () -> Unit) {
-    val p = item.price
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(LocalPalette.current.row)
-            .border(1.dp, LocalPalette.current.divider, RoundedCornerShape(12.dp))
-            .clickable(enabled = p?.status == PriceStatus.OK || p?.status == PriceStatus.NOT_FOUND, onClick = onDetails)
-            .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            when (p?.status) {
-                null -> Text("Not searched yet", color = Muted, fontSize = 14.sp)
-                PriceStatus.LOADING -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    CircularProgressIndicator(strokeWidth = 1.5.dp, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Searching stores…", fontSize = 14.sp, color = Muted)
-                }
-                PriceStatus.OK -> {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text((if (p.estimated) "≈" else "") + formatPrice(p.best?.price), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color(0xFF16803C))
-                        Spacer(Modifier.width(8.dp))
-                        StorePill(p.best?.store ?: "", small = false)
-                    }
-                    Text(p.best?.product ?: "", fontSize = 13.sp, color = InkDark)
-                    if (p.offers.size > 1) Text("Tap to compare ${p.offers.size} stores", fontSize = 12.sp, color = Accent)
-                }
-                PriceStatus.NOT_FOUND -> Text(p.note.ifBlank { "Not found at the selected stores" }, fontSize = 14.sp, color = Muted)
-                PriceStatus.ERROR -> Text(p.note, fontSize = 13.sp, color = Color(0xFFD32F2F))
-            }
-        }
-        FilledTonalButton(onClick = onRefresh, enabled = p?.status != PriceStatus.LOADING) {
-            Icon(Icons.Outlined.Refresh, null, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(4.dp))
-            Text(if (p == null) "Search" else "Refresh")
-        }
-    }
-}
-
-@Composable
-fun PriceDialog(item: Item, onRefresh: () -> Unit, onDismiss: () -> Unit) {
-    val context = LocalContext.current
-    val p = item.price
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(item.text) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                when (p?.status) {
-                    null -> Text("No price yet.")
-                    PriceStatus.LOADING -> Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(strokeWidth = 1.5.dp, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(10.dp)); Text("Searching stores…")
-                    }
-                    PriceStatus.ERROR -> Text(p.note, color = Color(0xFFD32F2F))
-                    else -> {
-                        val offers = p.offers.ifEmpty { listOfNotNull(p.best) }
-                        if (offers.isEmpty()) Text(p.note.ifBlank { "Not found at the selected stores." })
-                        offers.forEachIndexed { i, o ->
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 4.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (i == 0) LocalPalette.current.best else LocalPalette.current.subtle)
-                                    .clickable(enabled = o.url.startsWith("http")) {
-                                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(o.url))) }
-                                    }
-                                    .padding(10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(Modifier.weight(1f)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        StorePill(o.store, small = false)
-                                        if (i == 0) {
-                                            Spacer(Modifier.width(6.dp))
-                                            Text("CHEAPEST", fontSize = 10.sp, color = Color(0xFF16803C), fontWeight = FontWeight.Bold)
-                                        }
-                                    }
-                                    Text(o.product, fontSize = 13.sp, color = InkDark)
-                                    if (o.unit.isNotBlank()) Text(o.unit, fontSize = 11.sp, color = Muted)
-                                }
-                                Text(formatPrice(o.price), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = InkDark)
-                                if (o.url.startsWith("http")) {
-                                    Spacer(Modifier.width(4.dp))
-                                    Icon(Icons.AutoMirrored.Outlined.OpenInNew, "Open", tint = Muted, modifier = Modifier.size(14.dp))
-                                }
-                            }
-                        }
-                        if (p.note.isNotBlank() && offers.isNotEmpty()) {
-                            Spacer(Modifier.height(6.dp)); Text(p.note, fontSize = 12.sp, color = Muted)
-                        }
-                        if (p.updatedAt > 0) {
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                "Checked " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(p.updatedAt)) +
-                                    " · prices found by AI, please double-check in store",
-                                fontSize = 11.sp, color = Muted,
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
-        dismissButton = {
-            TextButton(onClick = onRefresh, enabled = p?.status != PriceStatus.LOADING) { Text("Search again") }
-        },
-    )
-}
-
-@Composable
 fun ListDialog(
     title: String,
     initialName: String,
@@ -371,10 +251,6 @@ fun ListDialog(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TypeChip("Tasks", Icons.Outlined.Checklist, type == ListType.TASKS, Modifier.weight(1f)) { type = ListType.TASKS }
                     TypeChip("Shopping", Icons.Outlined.ShoppingCart, type == ListType.SHOPPING, Modifier.weight(1f)) { type = ListType.SHOPPING }
-                }
-                if (type == ListType.SHOPPING) {
-                    Text("Shopping lists look up the cheapest price with AI.", fontSize = 12.sp, color = Muted,
-                        modifier = Modifier.padding(top = 6.dp))
                 }
                 SectionLabel("Colour")
                 ColorPalette(selected = color, onSelect = { color = it }, allowNone = false)

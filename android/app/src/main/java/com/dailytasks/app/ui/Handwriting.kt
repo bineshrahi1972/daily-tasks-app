@@ -184,7 +184,7 @@ private fun DrawScope.drawInk(strokes: List<FloatArray>, color: Color, width: Fl
 
 /**
  * Writing pad. "Add handwriting" keeps your own handwriting in the list (the words are also
- * recognised for price search); "Add as text" turns it into typed text.
+ * recognised so duplicates can be spotted); "Add as text" turns it into typed text.
  * The pad stays open so several items can be written one after another.
  */
 @OptIn(ExperimentalMaterial3Api::class)

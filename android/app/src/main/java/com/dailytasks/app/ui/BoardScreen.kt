@@ -90,7 +90,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dailytasks.app.data.Item
 import com.dailytasks.app.data.ListType
-import com.dailytasks.app.data.PriceStatus
 import com.dailytasks.app.data.Settings
 import com.dailytasks.app.data.TaskList
 import sh.calvin.reorderable.ReorderableItem
@@ -103,7 +102,6 @@ fun BoardScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
     val settings = data.settings
     var showAddList by remember { mutableStateOf(false) }
     var editItemId by rememberSaveable { mutableStateOf<String?>(null) }
-    var priceItemId by rememberSaveable { mutableStateOf<String?>(null) }
 
     Box(Modifier.fillMaxSize()) {
         val dark = LocalPalette.current.dark
@@ -148,7 +146,6 @@ fun BoardScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
                             settings = settings,
                             vm = vm,
                             onEditItem = { editItemId = it },
-                            onPriceClick = { priceItemId = it },
                         )
                     } else {
                         AddListCard { showAddList = true }
@@ -176,15 +173,9 @@ fun BoardScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
     }
     editItemId?.let { id ->
         if (vm.findItem(id) == null) editItemId = null
-        else ItemEditSheet(vm = vm, itemId = id, onDismiss = { editItemId = null },
-            onShowPrice = { priceItemId = id })
+        else ItemEditSheet(vm = vm, itemId = id, onDismiss = { editItemId = null })
     }
     if (vm.scan != null) ScanReviewSheet(vm)
-    priceItemId?.let { id ->
-        val found = vm.findItem(id)
-        if (found == null) priceItemId = null
-        else PriceDialog(item = found.second, onRefresh = { vm.fetchPrice(id) }, onDismiss = { priceItemId = null })
-    }
 }
 
 @Composable
@@ -271,7 +262,6 @@ private fun ListColumn(
     settings: Settings,
     vm: MainViewModel,
     onEditItem: (String) -> Unit,
-    onPriceClick: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
@@ -343,8 +333,6 @@ private fun ListColumn(
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                     DropdownMenuItem(text = { Text("Edit list…") }, onClick = { menuOpen = false; renameOpen = true })
                     if (list.type == ListType.SHOPPING) {
-                        DropdownMenuItem(text = { Text("Find prices for all items") },
-                            onClick = { menuOpen = false; vm.refreshAllPrices(list.id) })
                     }
                     DropdownMenuItem(text = { Text("Print / save as PDF") },
                         onClick = { menuOpen = false; printLists(context, listOf(list), list.name) })
@@ -372,7 +360,7 @@ private fun ListColumn(
                 ReorderableItem(reorderState, key = item.id) { isDragging ->
                     ItemBlock(
                         item = item, listType = list.type, accent = accent, settings = settings,
-                        dragging = isDragging, vm = vm, onEdit = onEditItem, onPriceClick = onPriceClick,
+                        dragging = isDragging, vm = vm, onEdit = onEditItem,
                         modifier = Modifier.longPressDraggableHandle(
                             onDragStarted = { haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
                         ),
@@ -401,7 +389,7 @@ private fun ListColumn(
                         ReorderableItem(reorderState, key = item.id, enabled = false) {
                             ItemBlock(
                                 item = item, listType = list.type, accent = accent, settings = settings,
-                                dragging = false, vm = vm, onEdit = onEditItem, onPriceClick = onPriceClick,
+                                dragging = false, vm = vm, onEdit = onEditItem,
                             )
                         }
                     }
@@ -540,14 +528,12 @@ private fun ItemBlock(
     dragging: Boolean,
     vm: MainViewModel,
     onEdit: (String) -> Unit,
-    onPriceClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val elevation by animateDpAsState(if (dragging) 10.dp else 0.6.dp, label = "elev")
     Column {
         ItemRow(
             item = item,
-            showPrice = listType == ListType.SHOPPING,
             accent = accent,
             height = settings.rowHeight,
             textSize = settings.textSize.toFloat(),
@@ -556,7 +542,6 @@ private fun ItemBlock(
             onToggle = { vm.toggleDone(item.id) },
             onClick = { onEdit(item.id) },
             onExpand = { vm.updateItem(item.id) { it.copy(expanded = !it.expanded) } },
-            onPriceClick = { onPriceClick(item.id) },
             modifier = modifier,
             fillColor = settings.fillColor,
         )
@@ -568,7 +553,6 @@ private fun ItemBlock(
                 item.subItems.forEach { sub ->
                     ItemRow(
                         item = sub,
-                        showPrice = false,
                         accent = accent,
                         height = (settings.rowHeight * 0.82f).toInt(),
                         textSize = settings.textSize - 1.5f,
@@ -577,7 +561,6 @@ private fun ItemBlock(
                         onToggle = { vm.toggleDone(sub.id) },
                         onClick = { onEdit(item.id) },
                         onExpand = {},
-                        onPriceClick = {},
                         fillColor = settings.fillColor,
                     )
                 }
@@ -589,7 +572,6 @@ private fun ItemBlock(
 @Composable
 fun ItemRow(
     item: Item,
-    showPrice: Boolean,
     accent: Color,
     height: Int,
     textSize: Float,
@@ -598,7 +580,6 @@ fun ItemRow(
     onToggle: () -> Unit,
     onClick: () -> Unit,
     onExpand: () -> Unit,
-    onPriceClick: () -> Unit,
     modifier: Modifier = Modifier,
     fillColor: Boolean = true,
 ) {
@@ -673,37 +654,6 @@ fun ItemRow(
                         if (item.expanded) Icons.Outlined.KeyboardArrowDown else Icons.Outlined.KeyboardArrowRight,
                         "Sub-items", tint = fg.copy(alpha = 0.6f), modifier = Modifier.size(16.dp),
                     )
-                }
-            }
-            if (showPrice) item.price?.let { p ->
-                Spacer(Modifier.width(4.dp))
-                Box(
-                    Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable(onClick = onPriceClick)
-                        .padding(horizontal = 3.dp, vertical = 2.dp),
-                    contentAlignment = Alignment.CenterEnd,
-                ) {
-                    when (p.status) {
-                        PriceStatus.LOADING -> CircularProgressIndicator(
-                            strokeWidth = 1.5.dp, color = accent, modifier = Modifier.size(14.dp),
-                        )
-                        PriceStatus.OK -> Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                (if (p.estimated) "≈" else "") + formatPrice(p.best?.price),
-                                fontSize = (textSize - 1).sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (item.color == null || !fillColor) Color(0xFF16803C) else fg,
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            StorePill(p.best?.store ?: "")
-                        }
-                        PriceStatus.NOT_FOUND -> Text("n/a", fontSize = 11.sp, color = fg.copy(alpha = 0.5f))
-                        PriceStatus.ERROR -> Icon(
-                            Icons.Outlined.ErrorOutline, "Price error",
-                            tint = Color(0xFFE53935), modifier = Modifier.size(16.dp),
-                        )
-                    }
                 }
             }
         }

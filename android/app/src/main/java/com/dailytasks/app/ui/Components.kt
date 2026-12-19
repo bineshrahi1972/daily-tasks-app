@@ -133,7 +133,6 @@ fun AppTheme(dark: Boolean = false, content: @Composable () -> Unit) {
 
 fun Long?.toColorOr(default: Color) = if (this == null) default else Color(this)
 fun Color.contentColor(): Color = if (luminance() > 0.55f) InkConst else Color(0xFFF2F4F8)
-fun formatPrice(p: Double?) = if (p == null) "—" else String.format(Locale.US, "$%.2f", p)
 
 val PALETTE: List<Long> = listOf(
     // vivid
@@ -177,22 +176,6 @@ fun ThinCheck(
             }
         }
     }
-}
-
-@Composable
-fun StorePill(store: String, small: Boolean = true) {
-    val c = Color(com.dailytasks.app.data.storeColor(store))
-    Text(
-        store,
-        color = Color.White,
-        fontSize = if (small) 9.sp else 11.sp,
-        fontWeight = FontWeight.SemiBold,
-        maxLines = 1,
-        modifier = Modifier
-            .clip(RoundedCornerShape(4.dp))
-            .background(c)
-            .padding(horizontal = 4.dp, vertical = 1.dp),
-    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)

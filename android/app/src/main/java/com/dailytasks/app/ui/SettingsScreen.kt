@@ -61,8 +61,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.dailytasks.app.data.ALL_STORES
-import com.dailytasks.app.data.AiProvider
 import com.dailytasks.app.data.Item
 
 @OptIn(ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -153,69 +151,24 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                         verticalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         listOf(Item(text = "Bread"), Item(text = "Olive oil", color = 0xFFFFF9C4)).forEach {
-                            ItemRow(it, false, Accent, s.rowHeight, s.textSize.toFloat(), 0.6.dp, false, {}, {}, {}, {},
+                            ItemRow(it, Accent, s.rowHeight, s.textSize.toFloat(), 0.6.dp, false, {}, {}, {},
                                 fillColor = s.fillColor)
                         }
                     }
                 }
 
-                Card("AI price search") {
+                Card("Scanning paper lists") {
                     Text(
-                        "For shopping lists the app asks AI to search the web and finds the cheapest price " +
-                            "at the stores you pick. You need your own free API key.",
+                        "When you scan a handwritten list with the camera, Gemini reads your handwriting " +
+                            "and sorts each line into shopping or tasks. Without a key the phone's own reader is used (less accurate).",
                         fontSize = 13.sp, color = Muted,
                     )
-                    Spacer(Modifier.height(10.dp))
-                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                        AiProvider.entries.forEachIndexed { i, p ->
-                            SegmentedButton(
-                                selected = s.provider == p,
-                                onClick = { vm.updateSettings { it.copy(provider = p) } },
-                                shape = SegmentedButtonDefaults.itemShape(i, AiProvider.entries.size),
-                            ) { Text(p.label) }
-                        }
-                    }
                     Spacer(Modifier.height(8.dp))
-                    if (s.provider == AiProvider.GEMINI) {
-                        KeyField("Gemini API key", s.geminiKey) { k -> vm.updateSettings { it.copy(geminiKey = k) } }
-                        Text("Get one free at aistudio.google.com → Get API key", fontSize = 12.sp, color = Muted)
-                        OutlinedTextField(
-                            value = s.geminiModel, onValueChange = { m -> vm.updateSettings { it.copy(geminiModel = m) } },
-                            label = { Text("Model") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                        )
-                    } else {
-                        KeyField("OpenAI API key", s.openAiKey) { k -> vm.updateSettings { it.copy(openAiKey = k) } }
-                        Text("Create one at platform.openai.com → API keys", fontSize = 12.sp, color = Muted)
-                        OutlinedTextField(
-                            value = s.openAiModel, onValueChange = { m -> vm.updateSettings { it.copy(openAiModel = m) } },
-                            label = { Text("Model") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                        )
-                    }
+                    KeyField("Gemini API key", s.geminiKey) { k -> vm.updateSettings { it.copy(geminiKey = k) } }
+                    Text("Get one free at aistudio.google.com → Get API key", fontSize = 12.sp, color = Muted)
                     OutlinedTextField(
-                        value = s.location, onValueChange = { l -> vm.updateSettings { it.copy(location = l) } },
-                        label = { Text("Your area (for local prices)") }, singleLine = true,
-                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                    )
-                    SwitchRow("Search price automatically when I add an item", s.autoPrice) { v ->
-                        vm.updateSettings { it.copy(autoPrice = v) }
-                    }
-                    SectionLabel("Stores to compare")
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        ALL_STORES.forEach { store ->
-                            val on = store in s.stores
-                            FilterChip(
-                                selected = on,
-                                onClick = {
-                                    vm.updateSettings { it.copy(stores = if (on) it.stores - store else it.stores + store) }
-                                },
-                                label = { Text(store, fontSize = 13.sp) },
-                            )
-                        }
-                    }
-                    OutlinedTextField(
-                        value = s.extraStores, onValueChange = { t -> vm.updateSettings { it.copy(extraStores = t) } },
-                        label = { Text("Other stores (comma separated)") }, singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
+                        value = s.geminiModel, onValueChange = { m -> vm.updateSettings { it.copy(geminiModel = m) } },
+                        label = { Text("Model") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
                     )
                 }
 
@@ -265,7 +218,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
 
                 Text(
                     "Tips: tap the pen to write by hand (keep your handwriting or turn it into text) • long-press and drag an item to reorder it • tap an item to change its colour, add sub-items " +
-                        "or move it • tap the circle to tick it off, it moves to the bottom • tap a price to compare stores.",
+                        "or move it • tap the circle to tick it off, it moves to the bottom.",
                     fontSize = 12.sp, color = Color.White.copy(alpha = 0.85f),
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
                 )

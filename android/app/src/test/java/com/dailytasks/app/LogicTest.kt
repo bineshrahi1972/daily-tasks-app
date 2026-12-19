@@ -1,8 +1,6 @@
 package com.dailytasks.app
 
 import androidx.test.core.app.ApplicationProvider
-import com.dailytasks.app.ai.PriceFinder
-import com.dailytasks.app.data.PriceStatus
 import com.dailytasks.app.ui.MainViewModel
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -13,15 +11,6 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
 class LogicTest {
-    @Test fun parsesAiAnswerAndPicksCheapest() {
-        val raw = "```json\n{\"best\":null,\"offers\":[{\"store\":\"Coles\",\"product\":\"Milk 2L\",\"price\":3.1}," +
-            "{\"store\":\"Aldi\",\"product\":\"Farmdale Milk 2L\",\"price\":2.99}],\"note\":\"ok\"}\n```"
-        val p = PriceFinder.parse(raw)
-        assertEquals(PriceStatus.OK, p.status)
-        assertEquals("Aldi", p.best?.store)
-        assertEquals(listOf("Aldi", "Coles"), p.offers.map { it.store })
-    }
-
     @Test fun inkSurvivesSaveAndLoad() {
         val vm = MainViewModel(ApplicationProvider.getApplicationContext())
         val ink = com.dailytasks.app.data.InkData(listOf(floatArrayOf(1f, 2f, 3.5f, 4f)))
@@ -30,10 +19,6 @@ class LogicTest {
         val back = com.dailytasks.app.data.appFromJson(json)
         val item = back.lists[1].items.first { it.text == "Call mum" }
         assertEquals(listOf(1f, 2f, 3.5f, 4f), item.ink!!.strokes[0].toList())
-    }
-
-    @Test fun notFound() {
-        assertEquals(PriceStatus.NOT_FOUND, PriceFinder.parse("{\"best\":null,\"offers\":[],\"note\":\"x\"}").status)
     }
 
     @Test fun tickedItemsGoToBottomAndBack() {
@@ -100,19 +85,21 @@ class LogicTest {
     @Test fun printHtmlSample() {
         val vm = MainViewModel(ApplicationProvider.getApplicationContext())
         val shop = vm.data.lists[0]
-        vm.updateItem(shop.items[0].id) {
-            it.copy(price = com.dailytasks.app.data.PriceInfo(com.dailytasks.app.data.PriceStatus.OK,
-                com.dailytasks.app.data.PriceOffer("Aldi", "Bakers Life White Bread 700g", 2.40)))
-        }
-        vm.updateItem(shop.items[1].id) {
-            it.copy(price = com.dailytasks.app.data.PriceInfo(com.dailytasks.app.data.PriceStatus.OK,
-                com.dailytasks.app.data.PriceOffer("Woolworths", "Olive Oil 1L", 12.99), estimated = true))
-        }
         val wave = FloatArray(80) { i -> if (i % 2 == 0) (i / 2) * 2.4f else 14f + 7f * kotlin.math.sin((i / 2) * 0.5f) }
         vm.addInkItem(shop.id, com.dailytasks.app.data.InkData(listOf(wave)), "tea")
         vm.toggleDone(vm.data.lists[0].items[3].id)
         val html = com.dailytasks.app.ui.listsToHtml(vm.data.lists, "My Lists")
-        assert(html.contains("<svg") && html.contains("Cheapest total"))
+        assert(html.contains("<svg") && !html.contains("price"))
         java.io.File("../../screens/print-sample.html").writeText(html)
+    }
+
+    @Test fun oldSaveWithPricesStillLoads() {
+        val old = """{"version":1,"currentPage":0,"settings":{"title":"Mine","provider":"GEMINI","geminiKey":"k","autoPrice":true,"stores":["Coles"]},
+            "lists":[{"id":"a","name":"Shop","type":"SHOPPING","items":[{"id":"1","text":"Bread","done":false,
+            "price":{"status":"OK","best":{"store":"Aldi","product":"x","price":2.4},"offers":[],"note":""}}]}]}"""
+        val d = com.dailytasks.app.data.appFromJson(org.json.JSONObject(old))
+        assertEquals("Bread", d.lists[0].items[0].text)
+        assertEquals("Mine", d.settings.title)
+        assert(!com.dailytasks.app.data.appToJson(d).toString().contains("price"))
     }
 }

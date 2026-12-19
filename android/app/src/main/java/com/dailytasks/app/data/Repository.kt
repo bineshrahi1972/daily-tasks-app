@@ -30,51 +30,11 @@ private fun JSONObject.optStr(key: String, def: String = ""): String =
 private fun JSONObject.optLongOrNull(key: String): Long? =
     if (has(key) && !isNull(key)) getLong(key) else null
 
-private fun JSONObject.optDoubleOrNull(key: String): Double? =
-    if (has(key) && !isNull(key)) optDouble(key).takeIf { !it.isNaN() } else null
-
-private fun offerToJson(o: PriceOffer) = JSONObject().apply {
-    put("store", o.store); put("product", o.product)
-    put("price", o.price ?: JSONObject.NULL); put("unit", o.unit); put("url", o.url)
-}
-
-fun offerFromJson(j: JSONObject) = PriceOffer(
-    store = j.optStr("store"),
-    product = j.optStr("product"),
-    price = j.optDoubleOrNull("price"),
-    unit = j.optStr("unit"),
-    url = j.optStr("url"),
-)
-
-private fun priceToJson(p: PriceInfo) = JSONObject().apply {
-    put("status", p.status.name)
-    put("best", p.best?.let { offerToJson(it) } ?: JSONObject.NULL)
-    put("offers", JSONArray().apply { p.offers.forEach { put(offerToJson(it)) } })
-    put("note", p.note)
-    put("updatedAt", p.updatedAt)
-    put("estimated", p.estimated)
-}
-
-private fun priceFromJson(j: JSONObject): PriceInfo? {
-    val status = runCatching { PriceStatus.valueOf(j.optStr("status")) }.getOrNull() ?: return null
-    if (status == PriceStatus.LOADING) return null // interrupted search
-    val offers = j.optJSONArray("offers")
-    return PriceInfo(
-        status = status,
-        best = j.optJSONObject("best")?.let { offerFromJson(it) },
-        offers = (0 until (offers?.length() ?: 0)).map { offerFromJson(offers!!.getJSONObject(it)) },
-        note = j.optStr("note"),
-        updatedAt = j.optLong("updatedAt"),
-        estimated = j.optBoolean("estimated"),
-    )
-}
-
 private fun itemToJson(i: Item): JSONObject = JSONObject().apply {
     put("id", i.id); put("text", i.text); put("done", i.done)
     put("color", i.color ?: JSONObject.NULL)
     put("expanded", i.expanded)
     put("sub", JSONArray().apply { i.subItems.forEach { put(itemToJson(it)) } })
-    put("price", i.price?.let { priceToJson(it) } ?: JSONObject.NULL)
     put("ink", i.ink?.let { ink ->
         JSONArray().apply {
             ink.strokes.forEach { s ->
@@ -100,7 +60,6 @@ private fun itemFromJson(j: JSONObject): Item {
         color = j.optLongOrNull("color"),
         expanded = j.optBoolean("expanded", true),
         subItems = (0 until (sub?.length() ?: 0)).map { itemFromJson(sub!!.getJSONObject(it)) },
-        price = j.optJSONObject("price")?.let { priceFromJson(it) },
         ink = j.optJSONArray("ink")?.let { inkFromJson(it) }?.takeIf { !it.isEmpty },
     )
 }
@@ -125,11 +84,9 @@ private fun listFromJson(j: JSONObject): TaskList {
 }
 
 private fun settingsToJson(s: Settings) = JSONObject().apply {
-    put("title", s.title); put("provider", s.provider.name)
-    put("geminiKey", s.geminiKey); put("openAiKey", s.openAiKey)
-    put("geminiModel", s.geminiModel); put("openAiModel", s.openAiModel)
-    put("autoPrice", s.autoPrice); put("location", s.location)
-    put("stores", JSONArray(s.stores.toList())); put("extraStores", s.extraStores)
+    put("title", s.title)
+    put("geminiKey", s.geminiKey)
+    put("geminiModel", s.geminiModel)
     put("rowHeight", s.rowHeight); put("textSize", s.textSize)
     put("backgroundPath", s.backgroundPath ?: JSONObject.NULL)
     put("backgroundDim", s.backgroundDim.toDouble())
@@ -140,21 +97,13 @@ private fun settingsToJson(s: Settings) = JSONObject().apply {
 
 private fun settingsFromJson(j: JSONObject): Settings {
     val d = Settings()
-    val stores = j.optJSONArray("stores")
     return Settings(
         title = j.optStr("title", d.title),
-        provider = runCatching { AiProvider.valueOf(j.optStr("provider")) }.getOrDefault(d.provider),
         geminiKey = j.optStr("geminiKey").ifBlank { d.geminiKey },
-        openAiKey = j.optStr("openAiKey"),
         // older versions saved a model Google has since retired
         geminiModel = j.optStr("geminiModel", d.geminiModel).let {
             if (it.isBlank() || it == "gemini-2.5-flash") d.geminiModel else it
         },
-        openAiModel = j.optStr("openAiModel", d.openAiModel),
-        autoPrice = j.optBoolean("autoPrice", d.autoPrice),
-        location = j.optStr("location", d.location),
-        stores = if (stores == null) d.stores else (0 until stores.length()).map { stores.getString(it) }.toSet(),
-        extraStores = j.optStr("extraStores"),
         rowHeight = j.optInt("rowHeight", d.rowHeight),
         textSize = j.optInt("textSize", d.textSize),
         backgroundPath = j.optStr("backgroundPath").ifEmpty { null },

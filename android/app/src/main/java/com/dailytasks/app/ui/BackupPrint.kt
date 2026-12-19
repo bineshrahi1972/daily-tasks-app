@@ -12,11 +12,9 @@ import com.dailytasks.app.data.AppData
 import com.dailytasks.app.data.InkData
 import com.dailytasks.app.data.Item
 import com.dailytasks.app.data.ListType
-import com.dailytasks.app.data.PriceStatus
 import com.dailytasks.app.data.TaskList
 import com.dailytasks.app.data.appFromJson
 import com.dailytasks.app.data.appToJson
-import com.dailytasks.app.data.storeColor
 import org.json.JSONObject
 import java.text.DateFormat
 import java.text.SimpleDateFormat
@@ -29,7 +27,7 @@ object Backup {
         "daily-lists-backup-" + SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) + ".json"
 
     fun toJson(data: AppData): String {
-        val clean = data.copy(settings = data.settings.copy(geminiKey = "", openAiKey = "", backgroundPath = null))
+        val clean = data.copy(settings = data.settings.copy(geminiKey = "", backgroundPath = null))
         return appToJson(clean).apply {
             put("app", "Daily Lists")
             put("backupCreated", System.currentTimeMillis())
@@ -82,12 +80,8 @@ private fun itemHtml(item: Item, shopping: Boolean, sub: Boolean): String {
     val stripe = item.color?.let { """<span class="stripe" style="background:${hex(it)}"></span>""" } ?: """<span class="stripe"></span>"""
     val label = item.ink?.let { """<span class="t ink">${inkSvg(it, if (sub) 16 else 20)}</span>""" }
         ?: """<span class="t">${esc(item.text)}</span>"""
-    val price = item.price?.takeIf { shopping && it.status == PriceStatus.OK && it.best?.price != null }?.let { p ->
-        val b = p.best!!
-        """<span class="price">${if (p.estimated) "≈" else ""}${esc(formatPrice(b.price))}</span><span class="store" style="background:${hex(storeColor(b.store))}">${esc(b.store)}</span>"""
-    } ?: ""
     val subs = item.subItems.joinToString("") { itemHtml(it, shopping, true) }
-    return """<div class="$cls">$stripe<span class="box"></span>$label$price</div>$subs"""
+    return """<div class="$cls">$stripe<span class="box"></span>$label</div>$subs"""
 }
 
 fun listsToHtml(lists: List<TaskList>, title: String): String {
@@ -95,14 +89,11 @@ fun listsToHtml(lists: List<TaskList>, title: String): String {
         val shopping = l.type == ListType.SHOPPING
         val active = l.items.filter { !it.done }
         val done = l.items.filter { it.done }
-        val total = active.mapNotNull { it.price?.takeIf { p -> p.status == PriceStatus.OK }?.best?.price }
-        val totalHtml = if (shopping && total.isNotEmpty())
-            """<div class="total">Cheapest total for ${total.size} priced items: <b>${esc(formatPrice(total.sum()))}</b></div>""" else ""
         val doneHtml = if (done.isNotEmpty() && l.showCompleted)
             """<div class="donehead">Completed</div>""" + done.joinToString("") { itemHtml(it, shopping, false) } else ""
         val accent = hex(l.color ?: 0xFF2F6BFF)
         """<section class="list"><h2 style="border-color:$accent;color:$accent">${esc(l.name)} <small>${active.size} to do</small></h2>""" +
-            active.joinToString("") { itemHtml(it, shopping, false) } + totalHtml + doneHtml + "</section>"
+            active.joinToString("") { itemHtml(it, shopping, false) } + doneHtml + "</section>"
     }
     val date = DateFormat.getDateInstance(DateFormat.FULL, Locale.ENGLISH).format(Date())
     return """<!DOCTYPE html><html><head><meta charset="utf-8"><style>
@@ -121,15 +112,12 @@ fun listsToHtml(lists: List<TaskList>, title: String): String {
         .done .t { text-decoration: line-through; color: #9aa1b0; }
         .ink { color: #1e2430; display: inline-flex; }
         .done .ink { color: #9aa1b0; }
-        .price { margin-left: auto; font-weight: 600; color: #16803c; }
-        .store { color: #fff; font-size: 9px; font-weight: 600; padding: 1px 4px; border-radius: 3px; margin-left: 5px; }
-        .total { text-align: right; font-size: 12px; margin-top: 6px; }
         .donehead { font-size: 10px; color: #8a93a6; text-transform: uppercase; letter-spacing: 1px; margin: 10px 0 2px; }
         .foot { color: #b0b6c3; font-size: 9px; margin-top: 18px; }
         </style></head><body>
         <h1>${esc(title)}</h1><div class="date">$date</div>
         $body
-        <div class="foot">Printed from Daily Lists${if (lists.any { it.type == ListType.SHOPPING }) " · prices found by AI, please double-check in store" else ""}</div>
+        <div class="foot">Printed from Daily Lists</div>
         </body></html>"""
 }
 

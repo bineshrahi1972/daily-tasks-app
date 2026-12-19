@@ -5,9 +5,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onRoot
 import androidx.test.core.app.ApplicationProvider
-import com.dailytasks.app.data.PriceInfo
-import com.dailytasks.app.data.PriceOffer
-import com.dailytasks.app.data.PriceStatus
 import com.dailytasks.app.ui.AppTheme
 import com.dailytasks.app.ui.BoardScreen
 import com.dailytasks.app.ui.MainViewModel
@@ -29,26 +26,18 @@ import org.robolectric.annotation.GraphicsMode
 class ScreenshotTest {
     @get:Rule val compose = createComposeRule()
 
-    private fun vmWithPrices(): MainViewModel {
+    private fun sampleVm(): MainViewModel {
         val vm = MainViewModel(ApplicationProvider.getApplicationContext())
         val shop = vm.data.lists[0]
         vm.addItems(shop.id, "Onion")
         vm.addItems(shop.id, "Petrol")
         vm.addItems(shop.id, "Jelly")
-        val items = vm.data.lists[0].items
-        vm.updateItem(items[0].id) {
-            it.copy(price = PriceInfo(PriceStatus.OK, PriceOffer("Aldi", "Bakers Life White Bread 650g", 1.89),
-                listOf(PriceOffer("Aldi", "Bakers Life White Bread 650g", 1.89), PriceOffer("Coles", "Coles White Bread 650g", 2.20))))
-        }
-        vm.updateItem(items[1].id) { it.copy(price = PriceInfo(PriceStatus.OK, PriceOffer("Woolworths", "Woolworths Olive Oil 750ml", 8.50))) }
-        vm.updateItem(items[2].id) { it.copy(price = PriceInfo(PriceStatus.OK, PriceOffer("Big W", "Omo 2kg", 16.00))) }
-        vm.updateItem(items[3].id) { it.copy(price = PriceInfo(PriceStatus.LOADING)) }
         vm.toggleDone(vm.data.lists[0].items.first { it.text == "Jelly" }.id)
         return vm
     }
 
     @Test fun board() {
-        val vm = vmWithPrices()
+        val vm = sampleVm()
         compose.setContent { AppTheme { BoardScreen(vm) {} } }
         compose.onRoot().captureRoboImage("../../screens/board.png")
     }
@@ -61,7 +50,7 @@ class ScreenshotTest {
     }
 
     @Test fun editSheet() {
-        val vm = vmWithPrices()
+        val vm = sampleVm()
         compose.setContent { AppTheme { BoardScreen(vm) {} } }
         compose.onNodeWithText("Bread").performClick()
         compose.waitForIdle()
@@ -76,7 +65,7 @@ class ScreenshotTest {
     }
 
     @Test fun nightWithHandwriting() {
-        val vm = vmWithPrices()
+        val vm = sampleVm()
         vm.updateSettings { it.copy(darkMode = true) }
         vm.addInkItem(vm.data.lists[0].id, fakeInk(), "milk")
         compose.setContent { AppTheme(dark = true) { BoardScreen(vm) {} } }

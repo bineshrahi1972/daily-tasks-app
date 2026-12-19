@@ -7,12 +7,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.dailytasks.app.ai.PriceFinder
+import com.dailytasks.app.ai.ListReader
 import com.dailytasks.app.data.AppData
 import com.dailytasks.app.data.Item
 import com.dailytasks.app.data.ListType
-import com.dailytasks.app.data.PriceInfo
-import com.dailytasks.app.data.PriceStatus
 import com.dailytasks.app.data.Repository
 import com.dailytasks.app.data.Settings
 import com.dailytasks.app.data.TaskList
@@ -20,8 +18,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -60,7 +56,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     private var saveJob: Job? = null
-    private val aiLimit = Semaphore(3)
 
     private fun update(f: (AppData) -> AppData) {
         data = f(data)
@@ -213,10 +208,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 })
             }
         }
-        val list = data.lists.firstOrNull { it.id == listId } ?: return
-        if (parentId == null && list.type == ListType.SHOPPING && data.settings.autoPrice &&
-            data.settings.activeKey.isNotBlank()
-        ) newItems.forEach { fetchPrice(it.id) }
     }
 
     fun addInkItem(listId: String, ink: com.dailytasks.app.data.InkData, text: String, parentId: String? = null) {
@@ -228,10 +219,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 p.copy(subItems = insertActive(p.subItems, item), expanded = true)
             })
         }
-        val list = data.lists.firstOrNull { it.id == listId } ?: return
-        if (parentId == null && item.text.isNotBlank() && list.type == ListType.SHOPPING &&
-            data.settings.autoPrice && data.settings.activeKey.isNotBlank()
-        ) fetchPrice(item.id)
     }
 
     private fun splitSpoken(text: String): List<String> =
@@ -287,38 +274,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    // ---------------- AI prices ----------------
-
-    fun fetchPrice(itemId: String) {
-        val (_, item) = findItem(itemId) ?: return
-        val settings = data.settings
-        if (settings.activeKey.isBlank()) {
-            updateItem(itemId) {
-                it.copy(price = PriceInfo(PriceStatus.ERROR,
-                    note = "Add your ${settings.provider.label} API key in Settings to search prices."))
-            }
-            return
-        }
-        updateItem(itemId) { it.copy(price = PriceInfo(PriceStatus.LOADING)) }
-        viewModelScope.launch {
-            val result = aiLimit.withPermit {
-                try {
-                    PriceFinder.find(item.text, settings)
-                } catch (e: Exception) {
-                    PriceInfo(PriceStatus.ERROR, note = e.message ?: "Search failed",
-                        updatedAt = System.currentTimeMillis())
-                }
-            }
-            updateItem(itemId) { it.copy(price = result) }
-        }
-    }
-
-    fun refreshAllPrices(listId: String) {
-        data.lists.firstOrNull { it.id == listId }?.items?.filter { !it.done }?.forEach { fetchPrice(it.id) }
-    }
-
-    fun clearPrice(itemId: String) = updateItem(itemId) { it.copy(price = null) }
-
     // ---------------- scan a paper list ----------------
 
     var scan by mutableStateOf<ScanState?>(null)
@@ -342,7 +297,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         val jpeg = withContext(Dispatchers.IO) {
                             java.io.ByteArrayOutputStream().also { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) }.toByteArray()
                         }
-                        PriceFinder.readListFromImage(jpeg, s).map { ScanLine(it.text, it.isShopping) }
+                        ListReader.readListFromImage(jpeg, s).map { ScanLine(it.text, it.isShopping) }
                     } catch (e: Exception) {
                         source = "Read on the phone (Gemini unavailable: ${e.message})"
                         readWithMlKit(bmp).map { ScanLine(it, defaultShop) }
@@ -483,9 +438,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     textSize = backup.settings.textSize,
                     fillColor = backup.settings.fillColor,
                     darkMode = backup.settings.darkMode,
-                    stores = backup.settings.stores,
-                    extraStores = backup.settings.extraStores,
-                    location = backup.settings.location,
                 ),
             )
         }

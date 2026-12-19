@@ -1,8 +1,8 @@
 # Daily Lists (Android)
 
-Thin, colourful lists over your own background photo, with AI price search for shopping.
+Thin, colourful lists over your own background photo.
 
-**Install:** copy `release/DailyLists-1.3.apk` to your phone and open it (allow "install unknown apps").
+**Install:** copy `release/DailyLists-1.4.apk` to your phone and open it (allow "install unknown apps").
 
 ## Features
 - Several lists side by side (swipe left/right): **Shopping** lists and **Tasks** lists, `+` to add more
@@ -11,9 +11,6 @@ Thin, colourful lists over your own background photo, with AI price search for s
 - Long-press and drag to reorder
 - Sub-items (tap an item → Sub-items), with their own ticks and drag order
 - Ticked items move to a collapsible "Completed" section at the bottom
-- AI price search (Gemini with Google Search, or ChatGPT with web search) across Woolworths, Coles, Aldi,
-  Big W, Bunnings (+ optional others); the cheapest price and store appear next to the item,
-  tap the price to compare all stores and open the product page
 - Voice input (mic button); "milk and eggs" becomes two items
 - Custom background photo with dim slider
 - Handwriting with a stylus or finger: keep your own handwriting in the list, or turn it into text
@@ -24,9 +21,9 @@ Thin, colourful lists over your own background photo, with AI price search for s
 - Print any list or all lists, or save as PDF (sample: screens/print-sample.pdf)
 - English only
 
-## Setup for prices
-Settings → AI price search → choose Gemini (free key from aistudio.google.com) or ChatGPT
-(key from platform.openai.com) and paste the key. Keys stay on the phone.
+## Scanning paper lists
+Settings → Scanning paper lists → paste a Gemini API key (free from aistudio.google.com) for good
+handwriting reading. Without a key the phone's own text reader is used. The key stays on the phone.
 
 ## Build
 ```
