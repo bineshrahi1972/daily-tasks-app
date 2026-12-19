@@ -27,7 +27,7 @@ object Backup {
         "daily-lists-backup-" + SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) + ".json"
 
     fun toJson(data: AppData): String {
-        val clean = data.copy(settings = data.settings.copy(geminiKey = "", backgroundPath = null))
+        val clean = data.copy(settings = data.settings.copy(geminiKey = "", backgroundPath = null, driveUri = null, driveName = "", driveLast = 0L))
         return appToJson(clean).apply {
             put("app", "Daily Lists")
             put("backupCreated", System.currentTimeMillis())

@@ -102,4 +102,28 @@ class LogicTest {
         assertEquals("Mine", d.settings.title)
         assert(!com.dailytasks.app.data.appToJson(d).toString().contains("price"))
     }
+
+    private fun waitFor(cond: () -> Boolean) {
+        val end = System.currentTimeMillis() + 10_000
+        while (!cond() && System.currentTimeMillis() < end) {
+            org.robolectric.shadows.ShadowLooper.idleMainLooper(); Thread.sleep(50)
+        }
+        assert(cond())
+    }
+
+    @Test fun driveBackupConnectBackupRestore() {
+        val vm = MainViewModel(ApplicationProvider.getApplicationContext())
+        vm.updateSettings { it.copy(geminiKey = "SECRET") }
+        val f = java.io.File.createTempFile("drive", ".json")
+        vm.connectDrive(android.net.Uri.fromFile(f))
+        waitFor { vm.data.settings.driveLast > 0 }
+        val text = f.readText()
+        assert(text.contains("Daily Tasks") && !text.contains("SECRET") && !text.contains("driveUri\":\"file"))
+        vm.restoreFromDrive()
+        waitFor { vm.pendingRestore != null }
+        assert(vm.pendingRestore!!.second.contains("2 lists"))
+        vm.cancelRestore()
+        vm.disconnectDrive()
+        assertEquals(null, vm.data.settings.driveUri)
+    }
 }

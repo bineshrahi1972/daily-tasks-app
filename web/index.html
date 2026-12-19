@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B1E3F">
+<title>Daily Lists</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root{
+  --accent:#2F6BFF; --card:rgba(243,245,250,.95); --row:#fff; --text:#1E2430; --muted:#8A93A6;
+  --sheet:#F7F8FC; --subtle:#F3F5FA; --divider:rgba(0,0,0,.08); --check:#7A8396;
+  --rowh:36px; --fs:15px; --dim:.15;
+}
+body.dark{ --card:rgba(20,25,37,.94); --row:#222938; --text:#E6EAF2; --muted:#8E98AC; --sheet:#181D29;
+  --subtle:#262D3C; --divider:rgba(255,255,255,.13); --check:#8E98AC; }
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;font-family:Roboto,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--text)}
+button{font:inherit;color:inherit;cursor:pointer}
+#bg{position:fixed;inset:0;z-index:-2;background:
+  radial-gradient(circle at 15% 25%,rgba(46,197,255,.40),transparent 55%),
+  radial-gradient(circle at 95% 75%,rgba(255,90,205,.33),transparent 60%),
+  linear-gradient(180deg,#0B1E3F,#16337A 35%,#2B2A85 70%,#4A1F7A);
+  background-size:cover;background-position:center}
+#bg.photo{background-size:cover}
+#dim{position:fixed;inset:0;z-index:-1;background:#000;opacity:var(--dim);pointer-events:none}
+#skyline{position:fixed;left:0;right:0;bottom:0;height:24vh;z-index:-1;opacity:.25;pointer-events:none}
+header{display:flex;align-items:center;gap:2px;height:calc(54px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 6px 0 18px;
+  background:linear-gradient(180deg,rgba(11,30,63,.94),rgba(14,37,80,.75));color:#fff}
+header h1{flex:1;margin:0;font-size:22px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib{width:40px;height:40px;border:0;background:none;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.ib:hover{background:rgba(127,127,127,.15)}
+.ib svg{width:21px;height:21px;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#board{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;height:calc(100% - 54px - env(safe-area-inset-top));
+  padding:10px 40px calc(14px + env(safe-area-inset-bottom)) 14px;align-items:flex-start;scrollbar-width:none}
+#board::-webkit-scrollbar{display:none}
+.col{flex:0 0 min(400px,calc(100vw - 54px));scroll-snap-align:start;max-height:100%;display:flex;flex-direction:column;
+  background:var(--card);border-radius:20px;overflow:hidden;box-shadow:0 8px 28px rgba(0,0,0,.18)}
+.col .bar{height:3px;flex:none}
+.colhead{display:flex;align-items:center;padding:6px 2px 2px 16px;gap:8px}
+.colhead .ic svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;display:block}
+.colhead h2{flex:1;margin:0;font-size:17px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.count{color:var(--muted);font-weight:600;font-size:14px}
+.items{overflow-y:auto;padding:2px 10px 4px;flex:1 1 auto;min-height:0}
+.row{display:flex;align-items:center;min-height:var(--rowh);border-radius:10px;background:var(--row);margin-bottom:5px;
+  padding:0 10px 0 4px;box-shadow:0 1px 1.5px rgba(0,0,0,.12);user-select:none;-webkit-user-select:none;touch-action:pan-y;position:relative}
+.row.sub{margin-left:22px;border-radius:8px;min-height:calc(var(--rowh) * .82)}
+.row.sub .txt{font-size:calc(var(--fs) - 1.5px)}
+.row.done{box-shadow:none}
+.row.done .txt{text-decoration:line-through;opacity:.55}
+.row.dragging{box-shadow:0 10px 24px rgba(0,0,0,.28);z-index:5;transition:none}
+.row .stripe{position:absolute;left:0;top:0;bottom:0;width:4px;border-radius:10px 0 0 10px}
+.chk{width:calc(var(--rowh) * .5 + 10px);height:calc(var(--rowh) * .5 + 10px);display:flex;align-items:center;justify-content:center;flex:none;cursor:pointer}
+.chk svg{width:calc(var(--rowh) * .5);height:calc(var(--rowh) * .5);min-width:13px;min-height:13px;max-width:24px;max-height:24px}
+.txt{flex:1;font-size:var(--fs);font-weight:500;padding:4px 0 4px 4px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
+.txt svg.ink{display:block}
+.subc{display:flex;align-items:center;font-size:11px;opacity:.6;padding:2px 4px;border-radius:6px;cursor:pointer}
+.subc svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6}
+.donehead{display:flex;align-items:center;gap:2px;font-size:12px;color:var(--muted);font-weight:600;padding:6px 4px;cursor:pointer}
+.donehead svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.6}
+.addrow{display:flex;align-items:center;padding:0 4px 2px 6px;flex:none}
+.addbtn{display:flex;align-items:center;gap:4px;border:0;background:none;font-weight:600;font-size:16px;padding:10px;border-radius:10px}
+.addbtn svg{width:18px;height:18px;stroke:currentColor;stroke-width:1.8;fill:none}
+.addrow .sp{flex:1}
+.addrow .ib{color:var(--text);opacity:.75}
+.addinput{flex:1;display:flex;align-items:center;padding:2px 2px 4px 10px;flex:none}
+.addinput input{flex:1;min-width:0;font:inherit;font-size:15px;padding:9px 12px;border-radius:10px;border:1px solid;background:var(--row);color:var(--text);outline:none}
+.newlist{flex:0 0 min(400px,calc(100vw - 54px));scroll-snap-align:start;height:120px;border-radius:20px;border:1px solid rgba(255,255,255,.35);
+  background:rgba(255,255,255,.14);color:#fff;font-size:16px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px}
+.menu{position:fixed;z-index:60;background:var(--sheet);color:var(--text);border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.3);padding:6px 0;min-width:210px}
+.menu button{display:block;width:100%;text-align:left;border:0;background:none;padding:11px 16px;font-size:15px}
+.menu button:hover{background:var(--subtle)}
+.menu .danger{color:#D32F2F}
+.scrim{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center}
+.scrim.center{align-items:center}
+.sheet{background:var(--sheet);color:var(--text);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;
+  padding:10px 20px calc(18px + env(safe-area-inset-bottom));animation:up .18s ease-out}
+.scrim.center .sheet{border-radius:22px;max-width:440px;width:calc(100% - 32px)}
+@keyframes up{from{transform:translateY(40px);opacity:.4}}
+.handle{width:36px;height:4px;border-radius:2px;background:var(--muted);opacity:.6;margin:4px auto 12px}
+.sheet h3{margin:4px 0 10px;font-size:18px}
+.label{font-size:11px;letter-spacing:1px;font-weight:600;color:var(--muted);text-transform:uppercase;margin:14px 0 6px}
+.field{width:100%;font:inherit;font-size:15px;padding:12px;border-radius:10px;border:1px solid var(--divider);background:var(--row);color:var(--text);outline:none}
+.field:focus{border-color:var(--accent)}
+.palette{display:flex;flex-wrap:wrap;gap:8px}
+.sw{width:30px;height:30px;border-radius:50%;border:.5px solid rgba(0,0,0,.15);position:relative;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.sw.sel{outline:2px solid var(--accent);outline-offset:1px}
+.sw.none::after{content:"";position:absolute;width:18px;height:1.5px;background:#E53935;transform:rotate(-45deg)}
+.sw input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.btn{border:0;border-radius:20px;padding:10px 18px;font-weight:500;background:var(--accent);color:#fff;display:inline-flex;align-items:center;gap:6px}
+.btn.tonal{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
+.btn.text{background:none;color:var(--accent);padding:10px 12px}
+.btn.outline{background:none;border:1px solid var(--divider);color:var(--text)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.7}
+.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px}
+.actions .sp{flex:1}
+.subedit{display:flex;align-items:center;gap:4px;background:var(--row);border-radius:8px;min-height:36px;padding-right:2px;margin-bottom:4px}
+.subedit .t{flex:1;font-size:14px}
+.subedit.done .t{text-decoration:line-through;color:var(--muted)}
+.subedit .ib{width:30px;height:30px}.subedit .ib svg{width:16px;height:16px}
+.card{background:var(--sheet);border-radius:18px;padding:16px;margin-bottom:12px}
+.card h3{margin:0 0 8px;font-size:17px}
+.hint{font-size:13px;color:var(--muted);line-height:1.45}
+.seg{display:flex;border:1px solid var(--divider);border-radius:20px;overflow:hidden}
+.seg button{flex:1;border:0;background:none;padding:9px}
+.seg button.on{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent);font-weight:600}
+.slider{display:flex;align-items:center;gap:10px;margin-top:8px;font-size:14px}
+.slider span:first-child{flex:1}.slider input{flex:1.3}
+.switch{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px}
+.switch span{flex:1}
+#settingsPage{position:fixed;inset:0;z-index:40;overflow:auto;padding:0 0 30px;background:rgba(8,16,40,.55);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+#settingsPage header{background:#0B1E3F}
+#settingsPage .inner{max-width:620px;margin:0 auto;padding:14px}
+#settingsPage header{position:sticky;top:0;z-index:2}
+.notice{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:rgba(30,36,48,.94);color:#fff;
+  padding:12px 16px;border-radius:12px;font-size:14px;z-index:80;max-width:calc(100% - 32px)}
+canvas.pad{width:100%;height:230px;border-radius:16px;background:var(--row);border:1px solid var(--divider);touch-action:none;display:block}
+.scanrow{display:flex;align-items:center;gap:6px;background:var(--row);border-radius:10px;min-height:40px;padding:0 8px 0 0;margin-bottom:5px}
+.scanrow.off{background:var(--subtle)}
+.scanrow input[type=text]{flex:1;min-width:0;border:0;background:none;font:inherit;font-size:15px;color:var(--text);outline:none}
+.kind{font-size:11px;border:1px solid;border-radius:8px;padding:3px 7px;background:none;white-space:nowrap}
+.dupl{font-size:10px;color:var(--muted)}
+.spinner{width:22px;height:22px;border:2px solid var(--divider);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+.dots{position:fixed;bottom:calc(6px + env(safe-area-inset-bottom));left:0;right:0;display:flex;justify-content:center;gap:6px;pointer-events:none}
+.dots i{width:6px;height:6px;border-radius:3px;background:rgba(255,255,255,.4)}.dots i.on{width:16px;background:#fff}
+@media (min-width:900px){#board{padding-left:24px}}
+</style>
+</head>
+<body>
+<div id="bg"></div><div id="dim"></div>
+<svg id="skyline" viewBox="0 0 100 20" preserveAspectRatio="none"><path fill="#0A0F2A" d="M0 20V12h4V8h5v5h3V6h6v7h4V9h5v4h3V4h7v9h3v-3h5v6h4V7h6v6h3V9h5v4h4V5h6v8h4v7z"/></svg>
+<header id="topbar">
+  <h1 id="title">My Lists</h1>
+  <button class="ib" id="darkBtn" title="Day / night"></button>
+  <button class="ib" id="newListBtn" title="New list"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button class="ib" id="settingsBtn" title="Settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</header>
+<main id="board"></main>
+<div class="dots" id="dots"></div>
+<input type="file" id="fileCamera" accept="image/*" capture="environment" hidden>
+<input type="file" id="fileGallery" accept="image/*" hidden>
+<input type="file" id="fileBg" accept="image/*" hidden>
+<input type="file" id="fileRestore" accept=".json,application/json,text/plain" hidden>
+
+<script>
+"use strict";
+// ======================================================= icons
+const I = {
+  cart:'<svg viewBox="0 0 24 24"><circle cx="9" cy="20" r="1.3"/><circle cx="18" cy="20" r="1.3"/><path d="M2 3h3l2.6 12.4a1.5 1.5 0 0 0 1.5 1.1h8.8a1.5 1.5 0 0 0 1.5-1.2L21 7H6"/></svg>',
+  tasks:'<svg viewBox="0 0 24 24"><path d="M3 6l2 2 3-3M3 13l2 2 3-3M11 7h10M11 14h10M11 20h10"/></svg>',
+  more:'<svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="19" r="1" fill="currentColor"/></svg>',
+  plus:'<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  mic:'<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
+  pen:'<svg viewBox="0 0 24 24"><path d="M4 20l4-1 10.5-10.5a2.1 2.1 0 0 0-3-3L5 16z"/><path d="M14 7l3 3M3 21h4"/></svg>',
+  scan:'<svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9h8M8 12h8M8 15h5"/></svg>',
+  close:'<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  down:'<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>',
+  right:'<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>',
+  up:'<svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg>',
+  moon:'<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
+  sun:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+  back:'<svg viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>',
+  trash:'<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+  undo:'<svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>',
+  cloud:'<svg viewBox="0 0 24 24"><path d="M7 18a5 5 0 1 1 .9-9.9A6 6 0 0 1 19 10a4 4 0 0 1-1 7.9z"/><path d="M12 11v6M9.5 13.5L12 11l2.5 2.5"/></svg>',
+  print:'<svg viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2"/><rect x="6" y="14" width="12" height="7"/></svg>',
+  text:'<svg viewBox="0 0 24 24"><path d="M4 7V5h16v2M12 5v14M9 19h6"/></svg>',
+};
+
+// ======================================================= data
+const LS_KEY = "dailyLists.v1", BG_KEY = "dailyLists.bg";
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+const DEFAULT_SETTINGS = { title:"My Lists", geminiKey:"", geminiModel:"gemini-flash-lite-latest", rowHeight:36, textSize:15,
+  backgroundDim:0.15, splitVoice:true, fillColor:true, darkMode:null,
+  driveClientId:"", driveAuto:true, driveFileId:"", driveLast:0 };
+function defaultData(){
+  return { currentPage:0, settings:{...DEFAULT_SETTINGS}, lists:[
+    {id:uid(), name:"Shop", type:"SHOPPING", color:0xFF2F6BFF, showCompleted:true, items:[
+      {id:uid(), text:"Bread", done:false, color:null, expanded:true, sub:[]},
+      {id:uid(), text:"Olive oil", done:false, color:0xFFFFF9C4, expanded:true, sub:[]},
+      {id:uid(), text:"Washing machine powder", done:false, color:null, expanded:true, sub:[]}]},
+    {id:uid(), name:"Daily Tasks", type:"TASKS", color:0xFF7E57C2, showCompleted:true, items:[
+      {id:uid(), text:"Morning walk", done:false, color:0xFFC8E6C9, expanded:true, sub:[]},
+      {id:uid(), text:"Pay bills", done:false, color:null, expanded:true, sub:[
+        {id:uid(), text:"Electricity", done:false, color:null, expanded:true, sub:[]},
+        {id:uid(), text:"Internet", done:false, color:null, expanded:true, sub:[]}]},
+      {id:uid(), text:"Reply to emails", done:false, color:null, expanded:true, sub:[]}]}]};
+}
+function cleanItem(i){ return { id:i.id||uid(), text:String(i.text||""), done:!!i.done, color:(i.color==null?null:Number(i.color)),
+  expanded:i.expanded!==false, sub:(i.sub||[]).map(cleanItem), ink:(Array.isArray(i.ink)&&i.ink.length)?i.ink:undefined }; }
+function cleanData(d){
+  return { currentPage:d.currentPage|0, settings:{...DEFAULT_SETTINGS, ...(d.settings||{})},
+    lists:(d.lists||[]).map(l=>({ id:l.id||uid(), name:String(l.name||"List"), type:l.type==="SHOPPING"?"SHOPPING":"TASKS",
+      color:l.color==null?null:Number(l.color), showCompleted:l.showCompleted!==false, items:(l.items||[]).map(cleanItem) })) };
+}
+let S;
+try { S = localStorage.getItem(LS_KEY) ? cleanData(JSON.parse(localStorage.getItem(LS_KEY))) : defaultData(); }
+catch(e){ S = defaultData(); }
+
+let saveTimer=null, driveTimer=null;
+function save(autoBackup=true){
+  clearTimeout(saveTimer);
+  saveTimer=setTimeout(()=>localStorage.setItem(LS_KEY, JSON.stringify(S)),200);
+  if(autoBackup && S.settings.driveAuto && S.settings.driveFileId){
+    clearTimeout(driveTimer); driveTimer=setTimeout(()=>Drive.backup(true),20000);
+  }
+}
+function commit(){ save(); render(); }
+window.addEventListener("pagehide",()=>localStorage.setItem(LS_KEY, JSON.stringify(S)));
+
+// ======================================================= helpers
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const css = c => "#" + (Number(c) & 0xFFFFFF).toString(16).padStart(6,"0");
+const fromHex = h => 0xFF000000 + parseInt(h.slice(1),16);
+function lum(c){ const n=Number(c)&0xFFFFFF; const ch=[n>>16&255,n>>8&255,n&255].map(v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)}); return .2126*ch[0]+.7152*ch[1]+.0722*ch[2]; }
+const isDark = () => S.settings.darkMode===null ? matchMedia("(prefers-color-scheme: dark)").matches : S.settings.darkMode;
+function listById(id){ return S.lists.find(l=>l.id===id); }
+function findItem(id){
+  for(const l of S.lists){ for(const it of l.items){ if(it.id===id) return {list:l,item:it,parent:null};
+    for(const s of it.sub) if(s.id===id) return {list:l,item:s,parent:it}; } }
+  return null;
+}
+function insertActive(arr, item){ const i=arr.findIndex(x=>x.done); arr.splice(i<0?arr.length:i,0,item); }
+const cap = t => t.charAt(0).toUpperCase()+t.slice(1);
+
+function normalizeName(text){
+  let s=String(text).toLowerCase().trim().replace(/\s+/g," ").replace(/^[\s.,!;:-]+|[\s.,!;:-]+$/g,"");
+  s=s.replace(/^(a|an|some) /,"");
+  return s.split(" ").map(w=>{
+    if(w.length>4&&w.endsWith("ies")) return w.slice(0,-3)+"y";
+    if(w.length>3&&/(oes|shes|ches|xes)$/.test(w)) return w.slice(0,-2);
+    if(w.length>3&&w.endsWith("s")&&!w.endsWith("ss")) return w.slice(0,-1);
+    return w;}).join(" ");
+}
+function siblings(listId,parentId){ const l=listById(listId); if(!l) return []; if(!parentId) return l.items; const f=findItem(parentId); return f?f.item.sub:[]; }
+function isDuplicate(listId,text,parentId){ const k=normalizeName(text); return !!k && siblings(listId,parentId).some(i=>!i.done&&normalizeName(i.text)===k); }
+function dropDuplicates(listId,parentId,texts){
+  const existing=siblings(listId,parentId), seen=new Set(), skipped=[], revived=[];
+  const fresh=texts.filter(t=>{
+    const k=normalizeName(t); if(!k) return true;
+    if(seen.has(k)){skipped.push(t);return false} seen.add(k);
+    const m=existing.find(i=>normalizeName(i.text)===k);
+    if(!m) return true;
+    if(m.done){ toggleDone(m.id,false); revived.push(m.text); return false; }
+    skipped.push(m.text); return false;
+  });
+  const parts=[]; if(skipped.length) parts.push("Already on the list: "+[...new Set(skipped)].join(", "));
+  if(revived.length) parts.push("Moved back up: "+revived.join(", "));
+  if(parts.length) notice(parts.join(" • "));
+  return fresh;
+}
+function splitSpoken(t){ return t.split(/\s*(?:,|\band then\b|\band\b|\bthen\b)\s*/i).map(x=>x.trim()).filter(Boolean); }
+
+// ======================================================= actions
+function addItems(listId, raw, parentId=null, split=false){
+  const texts=(split?splitSpoken(raw):[raw.trim()]).filter(Boolean);
+  const fresh=dropDuplicates(listId,parentId,texts);
+  const arr=siblings(listId,parentId);
+  fresh.forEach(t=>insertActive(arr,{id:uid(),text:cap(t),done:false,color:null,expanded:true,sub:[]}));
+  if(parentId){ const f=findItem(parentId); if(f) f.item.expanded=true; }
+  commit();
+}
+function addInkItem(listId, ink, text, parentId=null){
+  if(text && !dropDuplicates(listId,parentId,[text]).length){ render(); return; }
+  insertActive(siblings(listId,parentId),{id:uid(),text:cap(text||""),done:false,color:null,expanded:true,sub:[],ink});
+  commit();
+}
+function toggleDone(id, doCommit=true){
+  const f=findItem(id); if(!f) return;
+  const arr=f.parent?f.parent.sub:f.list.items, i=arr.indexOf(f.item);
+  arr.splice(i,1); f.item.done=!f.item.done;
+  if(f.item.done) arr.push(f.item); else insertActive(arr,f.item);
+  if(doCommit) commit();
+}
+function deleteItem(id){ const f=findItem(id); if(!f) return; const arr=f.parent?f.parent.sub:f.list.items; arr.splice(arr.indexOf(f.item),1); commit(); }
+function moveToList(id,target){ const f=findItem(id); if(!f) return; const arr=f.parent?f.parent.sub:f.list.items; arr.splice(arr.indexOf(f.item),1);
+  f.item.done=false; insertActive(listById(target).items,f.item); commit(); }
+
+// ======================================================= rendering
+function checkSvg(done,color){
+  return done
+    ? `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="${color}"/><path d="M6.6 12.2l3.9 3.9 7-8" fill="none" stroke="${lum(color.startsWith('#')?parseInt(color.slice(1),16):0)>.55?'#1E2430':'#fff'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+    : `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="11.2" fill="none" stroke="${color}" stroke-width="1.4"/></svg>`;
+}
+function inkSvg(strokes, h, color){
+  let minX=1e9,minY=1e9,maxX=-1e9,maxY=-1e9;
+  strokes.forEach(s=>{for(let i=0;i+1<s.length;i+=2){minX=Math.min(minX,s[i]);maxX=Math.max(maxX,s[i]);minY=Math.min(minY,s[i+1]);maxY=Math.max(maxY,s[i+1]);}});
+  if(minX>maxX) return "";
+  const w=maxX-minX+4, hh=Math.max(maxY-minY+4,26);
+  const d=strokes.map(s=>{let p="";for(let i=0;i+1<s.length;i+=2)p+=(i?"L":"M")+(s[i]-minX+2).toFixed(1)+" "+(s[i+1]-minY+2+(hh-(maxY-minY+4))/2).toFixed(1)+" ";return p;}).join("");
+  return `<svg class="ink" width="${(w/hh*h).toFixed(0)}" height="${h}" viewBox="0 0 ${w.toFixed(1)} ${hh.toFixed(1)}"><path d="${d}" fill="none" stroke="${color}" stroke-width="${(1.7*hh/h).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
+function rowHtml(it, list, sub){
+  const st=S.settings, accent=css(list.color??0xFF2F6BFF);
+  const fill = st.fillColor && it.color!=null;
+  const bgNum = fill ? it.color : null;
+  const textCol = fill ? (lum(it.color)>.55?"#1E2430":"#F2F4F8") : "var(--text)";
+  const chkCol = it.color==null ? (it.done?accent:"var(--check)") : (fill ? textCol : css(it.color));
+  const style = fill ? `background:${css(bgNum)};color:${textCol}` : "";
+  const stripe = (!st.fillColor && it.color!=null) ? `<span class="stripe" style="background:${css(it.color)}"></span>` : "";
+  const h = Math.max(16, (sub?st.rowHeight*.82:st.rowHeight) - 10);
+  const label = it.ink ? inkSvg(it.ink, h, fill?textCol:"currentColor") : esc(it.text);
+  const subc = (!sub && it.sub.length) ? `<span class="subc" data-act="expand">${it.sub.filter(s=>s.done).length}/${it.sub.length}${it.expanded?I.down:I.right}</span>` : "";
+  let html = `<div class="row${sub?" sub":""}${it.done?" done":""}" data-id="${it.id}" data-list="${list.id}" style="${style}">${stripe}
+    <span class="chk" data-act="check">${checkSvg(it.done, chkCol.startsWith("var")?getComputedStyle(document.body).getPropertyValue("--check").trim()||"#7A8396":chkCol)}</span>
+    <span class="txt">${label}</span>${subc}</div>`;
+  if(!sub && it.expanded && it.sub.length) html += it.sub.map(s=>rowHtml(s,list,true)).join("");
+  return html;
+}
+let addingList=null, addDraft="";
+function render(){
+  const st=S.settings;
+  document.body.classList.toggle("dark", isDark());
+  document.documentElement.style.setProperty("--rowh", st.rowHeight+"px");
+  document.documentElement.style.setProperty("--fs", st.textSize+"px");
+  document.documentElement.style.setProperty("--dim", st.backgroundDim + (isDark()?0.25:0));
+  $("#title").textContent = st.title;
+  $("#darkBtn").innerHTML = isDark()?I.sun:I.moon;
+  const board=$("#board"); const keepX=board.scrollLeft;
+  const keepY={}; board.querySelectorAll(".col").forEach(c=>keepY[c.dataset.id]=c.querySelector(".items").scrollTop);
+  board.innerHTML = S.lists.map(l=>{
+    const accent=css(l.color??0xFF2F6BFF), active=l.items.filter(i=>!i.done), done=l.items.filter(i=>i.done);
+    const add = addingList===l.id
+      ? `<div class="addinput"><input id="addField" data-list="${l.id}" placeholder="Add an item…" style="border-color:${accent}99" enterkeyhint="done" autocapitalize="sentences">
+         ${voiceSupported?`<button class="ib" data-act="voice" data-list="${l.id}" title="Add by voice">${I.mic}</button>`:""}
+         <button class="ib" data-act="closeadd" title="Close">${I.close}</button></div>`
+      : `<div class="addrow"><button class="addbtn" data-act="add" data-list="${l.id}" style="color:${accent}">${I.plus}Add</button><span class="sp"></span>
+         <button class="ib" data-act="scan" data-list="${l.id}" title="Scan a paper list">${I.scan}</button>
+         <button class="ib" data-act="pen" data-list="${l.id}" title="Write by hand">${I.pen}</button>
+         ${voiceSupported?`<button class="ib" data-act="voice" data-list="${l.id}" title="Add by voice">${I.mic}</button>`:""}</div>`;
+    return `<section class="col" data-id="${l.id}"><div class="bar" style="background:${accent}"></div>
+      <div class="colhead"><span class="ic" style="color:${accent}">${l.type==="SHOPPING"?I.cart:I.tasks}</span>
+        <h2>${esc(l.name)}</h2><span class="count">${active.length}</span>
+        <button class="ib" data-act="listmenu" data-list="${l.id}" title="List menu">${I.more}</button></div>
+      <div class="items">${active.map(i=>rowHtml(i,l,false)).join("")}
+        ${done.length?`<div class="donehead" data-act="togglecompleted" data-list="${l.id}">${l.showCompleted?I.down:I.right}Completed · ${done.length}</div>`:""}
+        ${done.length&&l.showCompleted?done.map(i=>rowHtml(i,l,false)).join(""):""}
+      </div>${add}</section>`;
+  }).join("") + `<button class="newlist" data-act="newlist">${I.plus.replace('<svg','<svg style="width:20px;height:20px;stroke:#fff;stroke-width:1.8;fill:none"')} Add another list</button>`;
+  board.querySelectorAll(".col").forEach(c=>{ if(keepY[c.dataset.id]) c.querySelector(".items").scrollTop=keepY[c.dataset.id]; });
+  board.scrollLeft=keepX;
+  const f=$("#addField"); if(f){ f.value=addDraft; f.focus(); }
+  renderDots();
+}
+function renderDots(){
+  const b=$("#board"), w=b.querySelector(".col")?.offsetWidth+10||1, cur=Math.round(b.scrollLeft/w);
+  $("#dots").innerHTML = S.lists.length<2?"":Array.from({length:S.lists.length+1},(_,i)=>`<i class="${i===cur?"on":""}"></i>`).join("");
+}
+$("#board").addEventListener("scroll",()=>{ renderDots(); const w=$("#board .col")?.offsetWidth+10||1; S.currentPage=Math.round($("#board").scrollLeft/w); save(false); },{passive:true});
+
+// background photo
+function applyBackground(){
+  const bg=localStorage.getItem(BG_KEY);
+  $("#bg").style.backgroundImage = bg ? `url(${bg})` : "";
+  $("#bg").classList.toggle("photo", !!bg);
+  $("#skyline").style.display = bg ? "none" : "";
+}
+
+// ======================================================= board events
+let pressTimer=null, drag=null, suppressClick=false;
+const board=$("#board");
+board.addEventListener("click", e=>{
+  if(suppressClick){ suppressClick=false; return; }
+  const t=e.target.closest("[data-act]"); const row=e.target.closest(".row");
+  if(t){
+    const act=t.dataset.act, lid=t.dataset.list;
+    if(act==="check"){ toggleDone(row.dataset.id); return; }
+    if(act==="expand"){ const f=findItem(row.dataset.id); f.item.expanded=!f.item.expanded; commit(); return; }
+    if(act==="add"){ addingList=lid; addDraft=""; render(); return; }
+    if(act==="closeadd"){ const v=$("#addField")?.value.trim(); if(v) addItems(addingList,v); addingList=null; addDraft=""; render(); return; }
+    if(act==="voice"){ startVoice(lid||addingList); return; }
+    if(act==="pen"){ openPen(lid); return; }
+    if(act==="scan"){ openScanMenu(t, lid); return; }
+    if(act==="listmenu"){ openListMenu(t, lid); return; }
+    if(act==="togglecompleted"){ const l=listById(lid); l.showCompleted=!l.showCompleted; commit(); return; }
+    if(act==="newlist"){ openListDialog(null); return; }
+  }
+  if(row){ const f=findItem(row.dataset.id); openEdit(f.parent?f.parent.id:row.dataset.id); }
+});
+board.addEventListener("keydown", e=>{
+  if(e.target.id==="addField" && e.key==="Enter"){ const v=e.target.value.trim(); if(!v){ addingList=null; render(); return; } addDraft=""; addItems(e.target.dataset.list,v); }
+});
+board.addEventListener("input", e=>{ if(e.target.id==="addField") addDraft=e.target.value; });
+
+// long-press drag to reorder active top-level items
+board.addEventListener("pointerdown", e=>{
+  const row=e.target.closest(".row"); if(!row||row.classList.contains("sub")||row.classList.contains("done")||e.target.closest(".chk")||e.button>0) return;
+  const start={x:e.clientX,y:e.clientY};
+  const cancel=()=>{ clearTimeout(pressTimer); window.removeEventListener("pointermove",early); window.removeEventListener("pointerup",cancel); };
+  const early=ev=>{ if(Math.hypot(ev.clientX-start.x,ev.clientY-start.y)>8) cancel(); };
+  window.addEventListener("pointermove",early); window.addEventListener("pointerup",cancel);
+  pressTimer=setTimeout(()=>{ cancel(); beginDrag(row,e.clientY); }, 380);
+});
+function beginDrag(row, y){
+  navigator.vibrate?.(15);
+  const col=row.closest(".col"), rows=[...col.querySelectorAll(".items > .row:not(.sub):not(.done)")];
+  drag={row, list:row.dataset.list, startY:y, rows, order:rows.map(r=>r.dataset.id), from:rows.indexOf(row), to:rows.indexOf(row)};
+  row.classList.add("dragging");
+  // hide the sub-items of the dragged row while moving
+  let n=row.nextElementSibling; drag.hidden=[]; while(n&&n.classList.contains("sub")){ n.style.display="none"; drag.hidden.push(n); n=n.nextElementSibling; }
+  drag.mids=rows.map(r=>{const b=r.getBoundingClientRect(); return b.top+b.height/2;});
+  window.addEventListener("pointermove",onDrag); window.addEventListener("pointerup",endDrag); window.addEventListener("pointercancel",endDrag);
+}
+document.addEventListener("touchmove", e=>{ if(drag) e.preventDefault(); }, {passive:false});
+function onDrag(e){
+  const dy=e.clientY-drag.startY; drag.row.style.transform=`translateY(${dy}px)`;
+  const y=drag.mids[drag.from]+dy; let to=0; drag.mids.forEach((m,i)=>{ if(i!==drag.from && y>m) to = i<drag.from? i+1 : i; });
+  if(y<Math.min(...drag.mids)) to=0;
+  to=Math.max(0,Math.min(drag.rows.length-1,to));
+  if(to!==drag.to){ navigator.vibrate?.(5); drag.to=to; }
+  const h=drag.row.offsetHeight+5;
+  drag.rows.forEach((r,i)=>{ if(r===drag.row) return; let s=0;
+    if(drag.from<drag.to && i>drag.from && i<=drag.to) s=-h; if(drag.from>drag.to && i<drag.from && i>=drag.to) s=h;
+    r.style.transition="transform .12s"; r.style.transform=s?`translateY(${s}px)`:""; });
+}
+function endDrag(){
+  window.removeEventListener("pointermove",onDrag); window.removeEventListener("pointerup",endDrag); window.removeEventListener("pointercancel",endDrag);
+  const d=drag; drag=null; suppressClick=true; setTimeout(()=>suppressClick=false,300);
+  if(d.from!==d.to){
+    const l=listById(d.list), active=l.items.filter(i=>!i.done), [m]=active.splice(d.from,1); active.splice(d.to,0,m);
+    l.items=active.concat(l.items.filter(i=>i.done)); commit();
+  } else render();
+}
+
+// ======================================================= small UI pieces
+let noticeTimer=null;
+function notice(msg){
+  document.querySelectorAll(".notice").forEach(n=>n.remove());
+  const n=document.createElement("div"); n.className="notice"; n.textContent=msg; n.onclick=()=>n.remove();
+  document.body.appendChild(n); clearTimeout(noticeTimer); noticeTimer=setTimeout(()=>n.remove(),3400);
+}
+function popupMenu(anchor, entries){
+  closeMenus();
+  const m=document.createElement("div"); m.className="menu";
+  entries.forEach(([label,fn,cls])=>{ const b=document.createElement("button"); b.textContent=label; if(cls) b.className=cls; b.onclick=()=>{closeMenus();fn();}; m.appendChild(b); });
+  document.body.appendChild(m);
+  const r=anchor.getBoundingClientRect(); m.style.top=Math.min(r.bottom, innerHeight-m.offsetHeight-8)+"px"; m.style.left=Math.max(8,Math.min(r.right-m.offsetWidth, innerWidth-m.offsetWidth-8))+"px";
+  setTimeout(()=>document.addEventListener("click",closeMenus,{once:true}),0);
+}
+function closeMenus(){ document.querySelectorAll(".menu").forEach(m=>m.remove()); }
+function openSheet(html, center=false){
+  const s=document.createElement("div"); s.className="scrim"+(center?" center":"");
+  s.innerHTML=`<div class="sheet">${center?"":'<div class="handle"></div>'}${html}</div>`;
+  s.addEventListener("click",e=>{ if(e.target===s) closeSheet(s); });
+  document.body.appendChild(s); return s;
+}
+function closeSheet(s){ (s||document.querySelector(".scrim:last-of-type"))?.remove(); }
+const PALETTE=[0xFFEF5350,0xFFFF7043,0xFFFFA726,0xFFFFCA28,0xFFD4E157,0xFF66BB6A,0xFF26A69A,0xFF26C6DA,0xFF42A5F5,0xFF5C6BC0,0xFF7E57C2,0xFFAB47BC,
+  0xFFEC407A,0xFF8D6E63,0xFF78909C,0xFF263238,0xFFFFCDD2,0xFFFFE0B2,0xFFFFF9C4,0xFFC8E6C9,0xFFB2EBF2,0xFFBBDEFB,0xFFD1C4E9,0xFFF8BBD0];
+function paletteHtml(sel, allowNone=true){
+  const custom = sel!=null && !PALETTE.includes(sel);
+  return `<div class="palette">${allowNone?`<span class="sw none${sel==null?" sel":""}" data-color="" style="background:#fff"></span>`:""}
+    ${PALETTE.map(c=>`<span class="sw${sel===c?" sel":""}" data-color="${c}" style="background:${css(c)}"></span>`).join("")}
+    <span class="sw${custom?" sel":""}" title="Custom colour" style="background:${custom?css(sel):"conic-gradient(red,yellow,lime,cyan,blue,magenta,red)"}"><input type="color" value="${sel!=null?css(sel):"#42a5f5"}"></span></div>`;
+}
+function wirePalette(root, onPick){
+  root.querySelectorAll(".sw[data-color]").forEach(sw=>sw.onclick=()=>onPick(sw.dataset.color===""?null:Number(sw.dataset.color)));
+  const inp=root.querySelector('.sw input[type=color]'); if(inp) inp.onchange=()=>onPick(fromHex(inp.value));
+}
+
+// ======================================================= list menu & dialogs
+function openListMenu(anchor, lid){
+  const l=listById(lid), idx=S.lists.indexOf(l);
+  popupMenu(anchor,[
+    ["Edit list…",()=>openListDialog(l)],
+    ["Print / save as PDF",()=>printLists([l], l.name)],
+    [l.showCompleted?"Hide completed":"Show completed",()=>{l.showCompleted=!l.showCompleted;commit();}],
+    ["Clear completed",()=>{l.items=l.items.filter(i=>!i.done); l.items.forEach(i=>i.sub=i.sub.filter(s=>!s.done)); commit();}],
+    ["Move list left",()=>{ if(idx>0){ S.lists.splice(idx,1); S.lists.splice(idx-1,0,l); commit(); } }],
+    ["Move list right",()=>{ if(idx<S.lists.length-1){ S.lists.splice(idx,1); S.lists.splice(idx+1,0,l); commit(); } }],
+    ["Delete list",()=>{ if(confirm(`Delete "${l.name}" and everything in it?`)){ S.lists.splice(idx,1); commit(); } },"danger"],
+  ]);
+}
+function openListDialog(l){
+  let type=l?l.type:"TASKS", color=l?l.color:0xFF42A5F5;
+  const s=openSheet(`<h3>${l?"Edit list":"New list"}</h3>
+    <input class="field" id="ldName" placeholder="Name" value="${l?esc(l.name):""}">
+    <div class="label">Type</div><div class="seg" id="ldType"><button data-t="TASKS">Tasks</button><button data-t="SHOPPING">Shopping</button></div>
+    <div class="label">Colour</div><div id="ldPal"></div>
+    <div class="actions"><span class="sp"></span><button class="btn text" id="ldCancel">Cancel</button><button class="btn" id="ldSave">Save</button></div>`, true);
+  const paint=()=>{ s.querySelectorAll("#ldType button").forEach(b=>b.classList.toggle("on",b.dataset.t===type));
+    s.querySelector("#ldPal").innerHTML=paletteHtml(color,false); wirePalette(s.querySelector("#ldPal"),c=>{color=c;paint();}); };
+  paint();
+  s.querySelectorAll("#ldType button").forEach(b=>b.onclick=()=>{type=b.dataset.t;paint();});
+  s.querySelector("#ldCancel").onclick=()=>closeSheet(s);
+  s.querySelector("#ldSave").onclick=()=>{
+    const name=s.querySelector("#ldName").value.trim()||(l?l.name:"List");
+    if(l){ l.name=name; l.type=type; l.color=color; }
+    else { S.lists.push({id:uid(),name,type,color,showCompleted:true,items:[]}); setTimeout(()=>{ const b=$("#board"); b.scrollTo({left:b.scrollWidth,behavior:"smooth"}); },50); }
+    closeSheet(s); commit();
+  };
+  if(!l) setTimeout(()=>s.querySelector("#ldName").focus(),50);
+}
+
+// ======================================================= edit sheet
+function openEdit(id){
+  const s=openSheet(`<div id="edBody"></div>`);
+  const paint=()=>{
+    const f=findItem(id); if(!f){ closeSheet(s); return; }
+    const it=f.item, l=f.list;
+    s.querySelector("#edBody").innerHTML=`
+      ${it.ink?`<div class="label">Your handwriting</div><div style="display:flex;align-items:center;background:var(--row);border-radius:12px;padding:8px 12px;color:var(--text)">
+        <span style="flex:1">${inkSvg(it.ink,48,"currentColor")}</span>${it.text?'<button class="btn text" id="edAsText">Show as text</button>':""}</div>`:""}
+      <div class="label">${it.ink?"Recognised text":"Item"}</div>
+      <input class="field" id="edText" value="${esc(it.text)}" autocapitalize="sentences">
+      <div class="label">Colour</div><div id="edPal">${paletteHtml(it.color)}</div>
+      <div class="label">Sub-items</div>
+      <div id="edSubs">${it.sub.map((sb,i)=>`<div class="subedit${sb.done?" done":""}" data-id="${sb.id}">
+          <span class="chk" data-sact="check" style="width:30px;height:30px">${checkSvg(sb.done, sb.done?"#2F6BFF":"#7A8396").replace(/<svg /,'<svg style="width:16px;height:16px" ')}</span>
+          <span class="t">${sb.ink?inkSvg(sb.ink,24,"currentColor"):esc(sb.text)}</span>
+          <button class="ib" data-sact="up" ${i===0?"disabled":""} title="Move up">${I.up}</button>
+          <button class="ib" data-sact="down" ${i===it.sub.length-1?"disabled":""} title="Move down">${I.down}</button>
+          <button class="ib" data-sact="del" title="Remove">${I.close}</button></div>`).join("")}</div>
+      <div style="display:flex;gap:6px;align-items:center"><input class="field" id="edSubNew" placeholder="Add a sub-item" autocapitalize="sentences">
+        <button class="ib" id="edSubPen" title="Write sub-item by hand">${I.pen}</button>
+        <button class="ib" id="edSubAdd" title="Add sub-item">${I.plus}</button></div>
+      <div class="actions">${S.lists.length>1?'<button class="btn outline" id="edMove">Move to…</button>':""}<span class="sp"></span>
+        <button class="btn text" id="edDelete" style="color:#D32F2F">${I.trash} Delete</button></div>`;
+    const tx=s.querySelector("#edText"); tx.oninput=()=>{ it.text=tx.value; save(); render(); };
+    wirePalette(s.querySelector("#edPal"), c=>{ it.color=c; commit(); paint(); });
+    s.querySelector("#edAsText")?.addEventListener("click",()=>{ delete it.ink; commit(); paint(); });
+    s.querySelectorAll("#edSubs [data-sact]").forEach(b=>b.onclick=()=>{
+      const sid=b.closest(".subedit").dataset.id, i=it.sub.findIndex(x=>x.id===sid);
+      if(b.dataset.sact==="check") toggleDone(sid);
+      if(b.dataset.sact==="del") deleteItem(sid);
+      if(b.dataset.sact==="up"&&i>0){ it.sub.splice(i-1,0,it.sub.splice(i,1)[0]); commit(); }
+      if(b.dataset.sact==="down"&&i<it.sub.length-1){ it.sub.splice(i+1,0,it.sub.splice(i,1)[0]); commit(); }
+      paint();
+    });
+    const nw=s.querySelector("#edSubNew");
+    const addSub=()=>{ if(nw.value.trim()){ addItems(l.id,nw.value,it.id); paint(); s.querySelector("#edSubNew").focus(); } };
+    nw.onkeydown=e=>{ if(e.key==="Enter") addSub(); };
+    s.querySelector("#edSubAdd").onclick=addSub;
+    s.querySelector("#edSubPen").onclick=()=>openPen(l.id, it.id, paint);
+    s.querySelector("#edDelete").onclick=()=>{ closeSheet(s); deleteItem(id); };
+    s.querySelector("#edMove")?.addEventListener("click",e=>popupMenu(e.currentTarget, S.lists.filter(x=>x.id!==l.id).map(x=>[x.name,()=>{ closeSheet(s); moveToList(id,x.id); }])));
+  };
+  paint();
+}
+
+// ======================================================= voice
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const voiceSupported = !!SR;
+function startVoice(lid){
+  if(!SR){ notice("Voice input isn't supported in this browser"); return; }
+  const r=new SR(); r.lang="en-AU"; r.interimResults=false; r.maxAlternatives=1;
+  notice("Listening… say what to add");
+  r.onresult=e=>{ const t=e.results[0][0].transcript; if(t) addItems(lid,t,null,S.settings.splitVoice); };
+  r.onerror=e=>notice(e.error==="not-allowed"?"Allow the microphone to use voice input":"Didn't catch that, try again");
+  r.start();
+}
+
+// ======================================================= Gemini (handwriting & scanning)
+async function gemini(parts){
+  const key=S.settings.geminiKey.trim(); if(!key) throw new Error("Add your Gemini API key in Settings");
+  const models=[...new Set([S.settings.geminiModel.trim()||"gemini-flash-lite-latest","gemini-flash-lite-latest","gemini-flash-latest"])];
+  let last;
+  for(const m of models){
+    for(let attempt=0; attempt<2; attempt++){
+      try{
+        const ctl=new AbortController(); const t=setTimeout(()=>ctl.abort(),45000);
+        const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`,{
+          method:"POST", signal:ctl.signal, headers:{"Content-Type":"application/json","x-goog-api-key":key},
+          body:JSON.stringify({contents:[{role:"user",parts}]})});
+        clearTimeout(t);
+        const j=await r.json().catch(()=>({}));
+        if(r.ok) return (j.candidates?.[0]?.content?.parts||[]).map(p=>p.text||"").join("");
+        last=new Error(j.error?.message||("HTTP "+r.status));
+        if(r.status===401||r.status===403) throw new Error("Gemini key rejected: "+last.message);
+        if(r.status===500||r.status===503){ await new Promise(z=>setTimeout(z,1500)); continue; }
+        break; // 404/429 etc: try next model
+      }catch(e){ if(String(e.message).startsWith("Gemini key")) throw e; last=e.name==="AbortError"?new Error("Gemini took too long"):e; break; }
+    }
+  }
+  throw last||new Error("Gemini is busy, try again");
+}
+async function readListFromImage(b64){
+  const prompt=`This photo shows a list written on paper (usually handwriting).
+Read every separate item or line. Keep the person's wording, fix obvious spelling mistakes, keep each item short, ignore crossed-out lines, doodles, dates and headings.
+For each item decide if it is something to BUY (kind "shop") or a task / to-do (kind "task").
+Reply with ONLY JSON, no markdown: {"items":[{"text":"Milk","kind":"shop"},{"text":"Call the bank","kind":"task"}]}
+If there is no readable list reply {"items":[]}.`;
+  const raw=await gemini([{inline_data:{mime_type:"image/jpeg",data:b64}},{text:prompt}]);
+  const a=raw.indexOf("{"), b=raw.lastIndexOf("}"); if(a<0||b<=a) throw new Error("Couldn't read the answer");
+  return (JSON.parse(raw.slice(a,b+1)).items||[]).map(x=>({text:String(x.text||"").trim(),shop:x.kind!=="task"})).filter(x=>x.text);
+}
+async function readHandwriting(pngB64){
+  const t=await gemini([{inline_data:{mime_type:"image/png",data:pngB64}},{text:"Transcribe the handwritten words in this image. Reply with only the words, nothing else. If unreadable reply with nothing."}]);
+  return t.trim().replace(/^["']|["']$/g,"");
+}
+
+// ======================================================= handwriting pad
+function openPen(lid, parentId=null, after=null){
+  const l=listById(lid);
+  const s=openSheet(`<div style="display:flex;align-items:center;gap:6px;margin-bottom:8px">
+      <span style="color:var(--accent);display:flex">${I.pen.replace('<svg','<svg style="width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7"')}</span>
+      <b style="flex:1">${parentId?"Write a sub-item":"Write in "+esc(l.name)}</b>
+      <button class="ib" id="pnUndo" title="Undo">${I.undo}</button><button class="ib" id="pnClear" title="Clear">${I.trash}</button></div>
+    <canvas class="pad" id="pad"></canvas>
+    <div class="hint" id="pnStatus" style="margin:8px 0;min-height:19px">${S.settings.geminiKey?"Write with your pen or finger":"Your handwriting is kept as you write it. Add a Gemini key in Settings to turn it into text."}</div>
+    <div class="actions" style="margin-top:4px"><button class="btn" id="pnKeep" style="flex:1;justify-content:center" disabled>${I.pen} Keep handwriting</button>
+      <button class="btn tonal" id="pnText" style="flex:1;justify-content:center" disabled>${I.text} Add as text</button></div>
+    <div class="actions" style="margin-top:6px"><span class="sp"></span><button class="btn text" id="pnDone">Done</button></div>`);
+  const cv=s.querySelector("#pad"), ctx=cv.getContext("2d");
+  const strokes=[]; let cur=null, penSeen=false;
+  const fit=()=>{ const r=cv.getBoundingClientRect(), d=devicePixelRatio||1; cv.width=r.width*d; cv.height=r.height*d; ctx.setTransform(d,0,0,d,0,0); draw(); };
+  const draw=()=>{
+    const r=cv.getBoundingClientRect(); ctx.clearRect(0,0,r.width,r.height);
+    ctx.strokeStyle=getComputedStyle(document.body).getPropertyValue("--muted"); ctx.globalAlpha=.35; ctx.lineWidth=1;
+    ctx.setLineDash([4,4]); ctx.beginPath(); ctx.moveTo(16,r.height*.42); ctx.lineTo(r.width-16,r.height*.42); ctx.stroke();
+    ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(16,r.height*.72); ctx.lineTo(r.width-16,r.height*.72); ctx.stroke(); ctx.globalAlpha=1;
+    ctx.strokeStyle=getComputedStyle(document.body).getPropertyValue("--text"); ctx.lineWidth=3; ctx.lineCap="round"; ctx.lineJoin="round";
+    strokes.forEach(st=>{ ctx.beginPath(); for(let i=0;i+1<st.length;i+=2) i?ctx.lineTo(st[i],st[i+1]):ctx.moveTo(st[i],st[i+1]); if(st.length===2) ctx.lineTo(st[0]+.1,st[1]); ctx.stroke(); });
+  };
+  const upd=()=>{ s.querySelector("#pnKeep").disabled=!strokes.length; s.querySelector("#pnText").disabled=!strokes.length||!S.settings.geminiKey; };
+  cv.addEventListener("pointerdown",e=>{
+    const pen=e.pointerType==="pen"; if(pen) penSeen=true; if(penSeen&&!pen) return;
+    cv.setPointerCapture(e.pointerId); const r=cv.getBoundingClientRect(); cur=[e.clientX-r.left,e.clientY-r.top]; strokes.push(cur); draw(); upd();
+  });
+  cv.addEventListener("pointermove",e=>{ if(!cur) return; const r=cv.getBoundingClientRect();
+    (e.getCoalescedEvents?e.getCoalescedEvents():[e]).forEach(ev=>cur.push(+(ev.clientX-r.left).toFixed(1),+(ev.clientY-r.top).toFixed(1))); draw(); });
+  const up=()=>{ cur=null; }; cv.addEventListener("pointerup",up); cv.addEventListener("pointercancel",up);
+  const clear=()=>{ strokes.length=0; draw(); upd(); };
+  s.querySelector("#pnUndo").onclick=()=>{ strokes.pop(); draw(); upd(); };
+  s.querySelector("#pnClear").onclick=clear;
+  s.querySelector("#pnDone").onclick=()=>closeSheet(s);
+  const png=()=>{ // white background version for the AI
+    const r=cv.getBoundingClientRect(), c=document.createElement("canvas"); c.width=r.width; c.height=r.height; const x=c.getContext("2d");
+    x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height); x.strokeStyle="#000"; x.lineWidth=3; x.lineCap="round"; x.lineJoin="round";
+    strokes.forEach(st=>{ x.beginPath(); for(let i=0;i+1<st.length;i+=2) i?x.lineTo(st[i],st[i+1]):x.moveTo(st[i],st[i+1]); x.stroke(); });
+    return c.toDataURL("image/png").split(",")[1];
+  };
+  const status=t=>s.querySelector("#pnStatus").textContent=t;
+  s.querySelector("#pnKeep").onclick=async()=>{
+    const ink=strokes.map(st=>st.slice()); let text="";
+    if(S.settings.geminiKey){ status("Reading…"); try{ text=await readHandwriting(png()); }catch(e){ status(e.message); } }
+    addInkItem(lid, ink, text, parentId); clear(); status(text?`Added (reads as: ${text})`:"Added"); after?.();
+  };
+  s.querySelector("#pnText").onclick=async()=>{
+    status("Reading…");
+    try{ const t=await readHandwriting(png()); if(!t){ status("Couldn't read that, try again"); return; } addItems(lid,t,parentId); clear(); status("Added: "+t); after?.(); }
+    catch(e){ status(e.message); }
+  };
+  requestAnimationFrame(fit); addEventListener("resize",fit);
+}
+
+// ======================================================= scan a paper list
+let scanOrigin=null;
+function openScanMenu(anchor, lid){
+  scanOrigin=lid;
+  popupMenu(anchor,[["Take photo of a list",()=>$("#fileCamera").click()],["Choose photo",()=>$("#fileGallery").click()]]);
+}
+function targetFor(shop){
+  const o=listById(scanOrigin), type=shop?"SHOPPING":"TASKS";
+  return o&&o.type===type ? o : (S.lists.find(l=>l.type===type)||o);
+}
+function imageToJpeg(file, max=1600){
+  return new Promise((res,rej)=>{ const img=new Image(); img.onload=()=>{ const k=Math.min(1,max/Math.max(img.width,img.height));
+    const c=document.createElement("canvas"); c.width=Math.round(img.width*k); c.height=Math.round(img.height*k);
+    c.getContext("2d").drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(img.src); res(c.toDataURL("image/jpeg",.85)); };
+    img.onerror=()=>rej(new Error("Couldn't open the photo")); img.src=URL.createObjectURL(file); });
+}
+async function handleScanFile(file){
+  if(!file) return;
+  const s=openSheet(`<h3>Scanned list</h3><div id="scBody" style="display:flex;align-items:center;gap:12px;padding:20px 0"><span class="spinner"></span> Reading your handwriting…</div>`);
+  try{
+    if(!S.settings.geminiKey) throw new Error("Add your Gemini API key in Settings to scan paper lists.");
+    const dataUrl=await imageToJpeg(file);
+    const lines=await readListFromImage(dataUrl.split(",")[1]);
+    if(!lines.length) throw new Error("No list found in the photo. Try a closer, brighter photo.");
+    const seen=new Set();
+    lines.forEach(x=>{ const k=normalizeName(x.text), t=targetFor(x.shop); x.dup=seen.has(k)||(t&&isDuplicate(t.id,x.text)); seen.add(k); x.sel=!x.dup; });
+    const paint=()=>{
+      const n=lines.filter(x=>x.sel&&x.text.trim()).length;
+      s.querySelector("#scBody").outerHTML=`<div id="scBody"><div class="hint" style="margin-bottom:8px">Check each line, tap the label to choose where it goes.</div>
+        ${lines.map((x,i)=>{ const t=targetFor(x.shop), c=x.shop?"#2F6BFF":"#7E57C2";
+          return `<div class="scanrow${x.sel?"":" off"}" data-i="${i}"><span class="chk" data-s="sel">${checkSvg(x.sel,x.sel?"#2F6BFF":"#7A8396")}</span>
+            <input type="text" value="${esc(x.text)}" data-s="text"><button class="kind" data-s="kind" style="color:${c};border-color:${c}99">${esc(t?t.name:(x.shop?"Shop":"Task"))}</button>
+            ${x.dup?'<span class="dupl">already listed</span>':""}</div>`;}).join("")}
+        <div class="hint" style="font-size:11px">Read by Gemini</div>
+        <div class="actions"><button class="btn text" id="scCancel">Cancel</button><span class="sp"></span><button class="btn" id="scAdd" ${n?"":"disabled"}>Add ${n} item${n===1?"":"s"}</button></div></div>`;
+      s.querySelectorAll(".scanrow").forEach(r=>{ const x=lines[r.dataset.i];
+        r.querySelector('[data-s=sel]').onclick=()=>{x.sel=!x.sel;paint();};
+        r.querySelector('[data-s=kind]').onclick=()=>{x.shop=!x.shop;paint();};
+        r.querySelector('[data-s=text]').oninput=e=>{x.text=e.target.value;};
+      });
+      s.querySelector("#scCancel").onclick=()=>closeSheet(s);
+      s.querySelector("#scAdd").onclick=()=>{ lines.filter(x=>x.sel&&x.text.trim()).forEach(x=>{ const t=targetFor(x.shop); if(t) addItems(t.id,x.text); }); closeSheet(s); };
+    };
+    paint();
+  }catch(e){
+    s.querySelector("#scBody").outerHTML=`<div id="scBody"><p style="color:#E53935">${esc(e.message)}</p><div class="actions"><span class="sp"></span><button class="btn text" onclick="closeSheet()">Close</button></div></div>`;
+  }
+}
+$("#fileCamera").onchange=e=>{ handleScanFile(e.target.files[0]); e.target.value=""; };
+$("#fileGallery").onchange=e=>{ handleScanFile(e.target.files[0]); e.target.value=""; };
+
+// ======================================================= backup file (same format as the Android app)
+function backupJson(){
+  const copy=JSON.parse(JSON.stringify(S));
+  copy.settings={...copy.settings, geminiKey:"", driveClientId:"", driveFileId:"", driveLast:0};
+  copy.version=1; copy.app="Daily Lists"; copy.backupCreated=Date.now();
+  return JSON.stringify(copy,null,1);
+}
+const backupName = () => "daily-lists-backup-"+new Date().toISOString().slice(0,10)+".json";
+function downloadBackup(){
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([backupJson()],{type:"application/json"}));
+  a.download=backupName(); a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); notice("Backup downloaded");
+}
+function confirmRestore(text){
+  let d; try{ d=JSON.parse(text); if(!Array.isArray(d.lists)) throw 0; }catch(e){ notice("This file isn't a Daily Lists backup"); return; }
+  const b=cleanData(d), items=b.lists.reduce((n,l)=>n+l.items.length,0);
+  const when=d.backupCreated?" from "+new Date(d.backupCreated).toLocaleString():"";
+  const s=openSheet(`<h3>Restore backup?</h3><p class="hint">Backup${esc(when)}: ${b.lists.length} lists, ${items} items (${esc(b.lists.map(l=>l.name).join(", "))}).<br><br>
+    This replaces the lists you have now. (A copy of your current lists is kept in this browser.)</p>
+    <div class="actions"><span class="sp"></span><button class="btn text" id="rsNo">Cancel</button><button class="btn" id="rsYes">Restore</button></div>`,true);
+  s.querySelector("#rsNo").onclick=()=>closeSheet(s);
+  s.querySelector("#rsYes").onclick=()=>{
+    localStorage.setItem(LS_KEY+".before-restore", JSON.stringify(S));
+    const keep=S.settings;
+    S={...b, currentPage:0, settings:{...keep, title:b.settings.title, rowHeight:b.settings.rowHeight, textSize:b.settings.textSize,
+      fillColor:b.settings.fillColor, darkMode:b.settings.darkMode}};
+    closeSheet(s); commit(); notice("Backup restored"); if($("#settingsPage")) renderSettings();
+  };
+}
+$("#fileRestore").onchange=e=>{ const f=e.target.files[0]; if(f) f.text().then(confirmRestore); e.target.value=""; };
+
+// ======================================================= Google Drive (your own Drive, file created by this app)
+const Drive = {
+  token:null, expires:0, client:null, loading:null,
+  FILE:"daily-lists-backup.json",
+  loadLib(){
+    if(window.google?.accounts?.oauth2) return Promise.resolve();
+    return this.loading ||= new Promise((res,rej)=>{ const sc=document.createElement("script"); sc.src="https://accounts.google.com/gsi/client";
+      sc.onload=res; sc.onerror=()=>rej(new Error("Couldn't load Google sign-in. Check your internet.")); document.head.appendChild(sc); });
+  },
+  async connect(){
+    const id=S.settings.driveClientId.trim();
+    if(!id) throw new Error("Paste your Google OAuth Client ID first (see the steps below).");
+    if(location.protocol==="file:") throw new Error("Google sign-in doesn't work for a file opened from your phone. Open the website address instead.");
+    await this.loadLib();
+    return new Promise((res,rej)=>{
+      this.client=google.accounts.oauth2.initTokenClient({ client_id:id, scope:"https://www.googleapis.com/auth/drive.file",
+        callback:r=>{ if(r.error){ rej(new Error("Google sign-in: "+r.error)); return; } this.token=r.access_token; this.expires=Date.now()+(r.expires_in-60)*1000; res(); },
+        error_callback:e=>rej(new Error(e.type==="popup_closed"?"Sign-in window closed":"Google sign-in failed: "+(e.message||e.type))) });
+      this.client.requestAccessToken({prompt:this.token?"":"consent"});
+    });
+  },
+  ready(){ return this.token && Date.now()<this.expires; },
+  async api(url, opts={}){
+    const r=await fetch(url,{...opts, headers:{...(opts.headers||{}), Authorization:"Bearer "+this.token}});
+    if(r.status===401){ this.token=null; throw new Error("Google sign-in expired. Tap Connect again."); }
+    if(!r.ok){ const j=await r.json().catch(()=>({})); throw new Error(j.error?.message||("Drive error "+r.status)); }
+    return r;
+  },
+  async findFile(){
+    if(S.settings.driveFileId) return S.settings.driveFileId;
+    const q=encodeURIComponent(`name='${this.FILE}' and trashed=false`);
+    const j=await (await this.api(`https://www.googleapis.com/drive/v3/files?q=${q}&spaces=drive&fields=files(id,modifiedTime)&orderBy=modifiedTime desc`)).json();
+    return j.files?.[0]?.id||"";
+  },
+  async backup(quiet=false){
+    try{
+      if(!this.ready()){ if(quiet){ setDriveStatus("Signed out — tap Back up now to sign in again"); return; } await this.connect(); }
+      const body=backupJson(); let id=await this.findFile();
+      if(id){
+        try{ await this.api(`https://www.googleapis.com/upload/drive/v3/files/${id}?uploadType=media`,{method:"PATCH",headers:{"Content-Type":"application/json"},body}); }
+        catch(e){ if(/not found/i.test(e.message)){ S.settings.driveFileId=""; id=""; } else throw e; }
+      }
+      if(!id){
+        const fd=new FormData();
+        fd.append("metadata",new Blob([JSON.stringify({name:this.FILE,mimeType:"application/json"})],{type:"application/json"}));
+        fd.append("file",new Blob([body],{type:"application/json"}));
+        id=(await (await this.api("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id",{method:"POST",body:fd})).json()).id;
+      }
+      S.settings.driveFileId=id; S.settings.driveLast=Date.now(); save(false);
+      setDriveStatus(); if(!quiet) notice("Backed up to Google Drive");
+    }catch(e){ if(!quiet) notice(e.message); setDriveStatus(e.message); }
+  },
+  async restore(){
+    try{
+      if(!this.ready()) await this.connect();
+      const id=await this.findFile(); if(!id) throw new Error("No backup found in your Drive yet. Tap Back up now first.");
+      confirmRestore(await (await this.api(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`)).text());
+    }catch(e){ notice(e.message); }
+  },
+};
+function setDriveStatus(err){
+  const el=$("#driveStatus"); if(!el) return;
+  const st=S.settings;
+  el.textContent = err ? err : (st.driveLast ? "Last backup: "+new Date(st.driveLast).toLocaleString() : (Drive.ready()?"Connected. Not backed up yet.":"Not connected"));
+}
+
+// ======================================================= print / PDF
+function printLists(lists, title){
+  const item=(it,sub)=>`<div class="item${it.done?" done":""}${sub?" sub":""}"><span class="stripe" ${it.color!=null?`style="background:${css(it.color)}"`:""}></span><span class="box"></span>
+    <span class="t">${it.ink?inkSvg(it.ink,sub?16:20,"currentColor"):esc(it.text)}</span></div>${it.sub.map(s=>item(s,true)).join("")}`;
+  const body=lists.map(l=>{ const a=l.items.filter(i=>!i.done), d=l.items.filter(i=>i.done), c=css(l.color??0xFF2F6BFF);
+    return `<section><h2 style="border-color:${c};color:${c}">${esc(l.name)} <small>${a.length} to do</small></h2>${a.map(i=>item(i)).join("")}
+      ${d.length&&l.showCompleted?'<div class="donehead">Completed</div>'+d.map(i=>item(i)).join(""):""}</section>`; }).join("");
+  const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
+    @page{size:A4;margin:14mm} body{font-family:sans-serif;color:#1e2430;margin:0} h1{font-size:22px;margin:0}
+    .date{color:#8a93a6;font-size:11px;margin:2px 0 16px} section{margin-bottom:22px}
+    h2{font-size:16px;margin:0 0 4px;padding-bottom:4px;border-bottom:2px solid;text-transform:uppercase;letter-spacing:.5px}
+    h2 small{font-size:10px;color:#8a93a6;font-weight:normal;text-transform:none}
+    .item{display:flex;align-items:center;min-height:22px;padding:3px 0;border-bottom:1px solid #eceff5;font-size:13px;break-inside:avoid}
+    .item.sub{padding-left:24px;font-size:12px}.stripe{width:4px;align-self:stretch;border-radius:2px;margin-right:8px}
+    .box{width:11px;height:11px;border:1.2px solid #7a8396;border-radius:50%;margin-right:10px;flex:none}
+    .done .box{background:#2f6bff;border-color:#2f6bff}.done .t{text-decoration:line-through;color:#9aa1b0}
+    .donehead{font-size:10px;color:#8a93a6;text-transform:uppercase;letter-spacing:1px;margin:10px 0 2px}
+    .foot{color:#b0b6c3;font-size:9px;margin-top:18px}</style></head><body><h1>${esc(title)}</h1>
+    <div class="date">${new Date().toLocaleDateString("en-AU",{weekday:"long",year:"numeric",month:"long",day:"numeric"})}</div>${body}
+    <div class="foot">Printed from Daily Lists</div></body></html>`;
+  const f=document.createElement("iframe"); f.style.cssText="position:fixed;width:0;height:0;border:0;right:0;bottom:0"; document.body.appendChild(f);
+  f.contentDocument.open(); f.contentDocument.write(html); f.contentDocument.close();
+  setTimeout(()=>{ f.contentWindow.focus(); f.contentWindow.print(); setTimeout(()=>f.remove(),60000); },250);
+}
+
+// ======================================================= settings page
+function openSettings(){
+  const p=document.createElement("div"); p.id="settingsPage";
+  p.innerHTML=`<header><button class="ib" id="stBack" title="Back">${I.back}</button><h1 style="font-size:20px">Settings</h1></header><div class="inner" id="stInner"></div>`;
+  document.body.appendChild(p); renderSettings();
+  p.querySelector("#stBack").onclick=()=>{ p.remove(); render(); };
+}
+function renderSettings(){
+  const st=S.settings, el=$("#stInner"); if(!el) return;
+  el.innerHTML=`
+  <div class="card"><h3>Appearance</h3>
+    <input class="field" id="stTitle" value="${esc(st.title)}" placeholder="Title">
+    <div class="label">Day / night</div><div class="seg" id="stDark"><button data-v="auto">Auto</button><button data-v="day">Day</button><button data-v="night">Night</button></div>
+    <div class="label">Background image</div>
+    <div class="actions" style="margin-top:0"><button class="btn tonal" id="stBg">Choose photo</button>${localStorage.getItem(BG_KEY)?'<button class="btn outline" id="stBgReset">Default</button>':""}</div>
+    <label class="slider"><span>Darken background</span><input type="range" id="stDim" min="0" max="0.8" step="0.05" value="${st.backgroundDim}"></label>
+    <label class="slider"><span>Row height</span><input type="range" id="stRow" min="26" max="56" step="1" value="${st.rowHeight}"></label>
+    <label class="slider"><span>Text size</span><input type="range" id="stFs" min="11" max="20" step="1" value="${st.textSize}"></label>
+    <label class="switch"><span>Fill the whole row with its colour (off = circle and stripe only)</span><input type="checkbox" id="stFill" ${st.fillColor?"checked":""}></label>
+  </div>
+  <div class="card"><h3>Google Drive backup</h3>
+    <p class="hint">Keep a copy of all your lists in your own Google Drive (file <b>daily-lists-backup.json</b>). The website can only see the file it creates.</p>
+    <input class="field" id="stClient" value="${esc(st.driveClientId)}" placeholder="Google OAuth Client ID (…apps.googleusercontent.com)">
+    <div class="hint" id="driveStatus" style="margin-top:8px"></div>
+    <label class="switch"><span>Back up automatically after changes</span><input type="checkbox" id="stAuto" ${st.driveAuto?"checked":""}></label>
+    <div class="actions"><button class="btn tonal" id="stDrvUp">${I.cloud} Back up now</button><button class="btn outline" id="stDrvDown">Restore from Drive</button></div>
+    <details style="margin-top:12px"><summary class="hint" style="cursor:pointer">How to get a Client ID (one time, free, ~5 minutes)</summary>
+      <ol class="hint" style="padding-left:20px">
+        <li>Open <b>console.cloud.google.com</b> and sign in with your Google account. Create a project (any name).</li>
+        <li>Go to <b>APIs &amp; Services → Library</b>, search <b>Google Drive API</b> and press <b>Enable</b>.</li>
+        <li>Go to <b>APIs &amp; Services → OAuth consent screen</b>: choose <b>External</b>, fill in an app name and your email, save. Under <b>Test users</b> (Audience) add your own Gmail address.</li>
+        <li>Go to <b>Credentials → Create credentials → OAuth client ID</b>, type <b>Web application</b>. Under <b>Authorised JavaScript origins</b> add this website's address: <b id="originHint"></b></li>
+        <li>Copy the <b>Client ID</b> and paste it above. Then tap <b>Back up now</b> and allow access.</li>
+      </ol></details>
+  </div>
+  <div class="card"><h3>Scanning &amp; handwriting</h3>
+    <p class="hint">Gemini reads scanned paper lists and turns handwriting into text. Without a key your handwriting is still saved as you wrote it.</p>
+    <input class="field" id="stKey" type="password" value="${esc(st.geminiKey)}" placeholder="Gemini API key (free from aistudio.google.com)">
+    <input class="field" id="stModel" value="${esc(st.geminiModel)}" placeholder="Model" style="margin-top:8px">
+  </div>
+  <div class="card"><h3>Backup file &amp; print</h3>
+    <p class="hint">Backups work with the Android app too. Your API key is never put in a backup.</p>
+    <div class="actions"><button class="btn tonal" id="stDl">Download backup</button><button class="btn outline" id="stRs">Restore from file</button>
+      <button class="btn outline" id="stPrint">${I.print} Print all lists</button></div>
+  </div>
+  <div class="card"><h3>Voice</h3>
+    <label class="switch" style="margin-top:0"><span>Split voice input into several items ("milk and eggs" → 2 items)</span><input type="checkbox" id="stSplit" ${st.splitVoice?"checked":""}></label>
+    ${voiceSupported?"":'<p class="hint">Voice input isn\'t supported in this browser (try Chrome).</p>'}
+  </div>
+  <p class="hint" style="color:rgba(255,255,255,.85);padding:0 4px">Tips: long-press and drag an item to reorder • tap an item to change its colour, add sub-items or move it • tap the circle to tick it off • the pen writes by hand, the scanner reads a paper list.</p>`;
+  $("#originHint").textContent=location.origin.startsWith("http")?location.origin:"(open the site from its web address to see it)";
+  const bind=(id,ev,fn)=>el.querySelector(id).addEventListener(ev,fn);
+  bind("#stTitle","input",e=>{st.title=e.target.value;save();});
+  el.querySelectorAll("#stDark button").forEach(b=>{ b.classList.toggle("on",({auto:null,day:false,night:true})[b.dataset.v]===st.darkMode);
+    b.onclick=()=>{ st.darkMode=({auto:null,day:false,night:true})[b.dataset.v]; save(); render(); renderSettings(); }; });
+  bind("#stBg","click",()=>$("#fileBg").click());
+  el.querySelector("#stBgReset")?.addEventListener("click",()=>{ localStorage.removeItem(BG_KEY); applyBackground(); renderSettings(); });
+  bind("#stDim","input",e=>{st.backgroundDim=+e.target.value;save();render();});
+  bind("#stRow","input",e=>{st.rowHeight=+e.target.value;save();render();});
+  bind("#stFs","input",e=>{st.textSize=+e.target.value;save();render();});
+  bind("#stFill","change",e=>{st.fillColor=e.target.checked;save();render();});
+  bind("#stClient","input",e=>{st.driveClientId=e.target.value.trim();save(false);});
+  bind("#stAuto","change",e=>{st.driveAuto=e.target.checked;save(false);});
+  bind("#stDrvUp","click",()=>Drive.backup(false));
+  bind("#stDrvDown","click",()=>Drive.restore());
+  bind("#stKey","input",e=>{st.geminiKey=e.target.value.trim();save(false);});
+  bind("#stModel","input",e=>{st.geminiModel=e.target.value.trim();save(false);});
+  bind("#stDl","click",downloadBackup);
+  bind("#stRs","click",()=>$("#fileRestore").click());
+  bind("#stPrint","click",()=>printLists(S.lists, st.title));
+  bind("#stSplit","change",e=>{st.splitVoice=e.target.checked;save(false);});
+  setDriveStatus();
+}
+$("#fileBg").onchange=async e=>{ const f=e.target.files[0]; e.target.value=""; if(!f) return;
+  try{ localStorage.setItem(BG_KEY, await imageToJpeg(f,1800)); applyBackground(); renderSettings(); }
+  catch(err){ notice("That photo is too large to keep, try another"); } };
+
+// ======================================================= top bar
+$("#darkBtn").onclick=()=>{ S.settings.darkMode=!isDark(); commit(); };
+$("#newListBtn").onclick=()=>openListDialog(null);
+$("#settingsBtn").onclick=openSettings;
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change",render);
+
+applyBackground(); render();
+requestAnimationFrame(()=>{ const w=$("#board .col")?.offsetWidth+10||0; $("#board").scrollLeft=(S.currentPage||0)*w; renderDots(); });
+if("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>

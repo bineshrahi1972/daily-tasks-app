@@ -57,13 +57,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private var saveJob: Job? = null
 
-    private fun update(f: (AppData) -> AppData) {
+    private var driveJob: Job? = null
+
+    private fun update(autoBackup: Boolean = true, f: (AppData) -> AppData) {
         data = f(data)
         saveJob?.cancel()
         saveJob = viewModelScope.launch {
             delay(400)
             val snapshot = data
             withContext(Dispatchers.IO) { repo.save(snapshot) }
+        }
+        if (autoBackup && data.settings.driveAuto && data.settings.driveUri != null) {
+            driveJob?.cancel()
+            driveJob = viewModelScope.launch {
+                delay(20_000) // wait until changes settle, then back up once
+                backupToDrive(quiet = true)
+            }
         }
     }
 
@@ -388,6 +397,60 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             notice = if (ok) "Backup saved" else "Couldn't save the backup"
         }
+    }
+
+    // ---------------- Google Drive (through Android's file picker) ----------------
+
+    /** Called with the file the user created in the picker (they choose Google Drive there). */
+    fun connectDrive(uri: Uri) {
+        val ctx = getApplication<Application>()
+        runCatching {
+            ctx.contentResolver.takePersistableUriPermission(
+                uri,
+                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+        }
+        val name = runCatching {
+            ctx.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0) else null
+            }
+        }.getOrNull() ?: "Backup file"
+        val provider = if (uri.authority?.contains("google.android.apps.docs") == true) " in Google Drive" else ""
+        update(autoBackup = false) { it.copy(settings = it.settings.copy(driveUri = uri.toString(), driveName = name + provider)) }
+        backupToDrive(quiet = false)
+    }
+
+    fun disconnectDrive() {
+        val uri = data.settings.driveUri
+        if (uri != null) runCatching {
+            getApplication<Application>().contentResolver.releasePersistableUriPermission(
+                Uri.parse(uri),
+                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+        }
+        update(autoBackup = false) { it.copy(settings = it.settings.copy(driveUri = null, driveName = "", driveLast = 0L)) }
+    }
+
+    fun backupToDrive(quiet: Boolean = false) {
+        val uri = data.settings.driveUri?.let { Uri.parse(it) } ?: return
+        val json = Backup.toJson(data)
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    getApplication<Application>().contentResolver.openOutputStream(uri, "wt")!!.use { it.write(json.toByteArray()) }
+                }.isSuccess
+            }
+            if (ok) {
+                update(autoBackup = false) { it.copy(settings = it.settings.copy(driveLast = System.currentTimeMillis())) }
+                if (!quiet) notice = "Backed up to ${data.settings.driveName}"
+            } else {
+                notice = "Drive backup failed. Check your internet, or connect Google Drive again."
+            }
+        }
+    }
+
+    fun restoreFromDrive() {
+        data.settings.driveUri?.let { openBackup(Uri.parse(it)) }
     }
 
     /** Writes a backup file into the app's share folder and returns a link other apps can open. */

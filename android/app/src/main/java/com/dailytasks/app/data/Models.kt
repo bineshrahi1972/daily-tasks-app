@@ -47,6 +47,11 @@ data class Settings(
     val fillColor: Boolean = true,
     /** null = follow the phone, true = night, false = day */
     val darkMode: Boolean? = null,
+    /** Backup file the user picked (normally in Google Drive) through Android's file picker. */
+    val driveUri: String? = null,
+    val driveName: String = "",
+    val driveAuto: Boolean = true,
+    val driveLast: Long = 0L,
 )
 
 data class AppData(

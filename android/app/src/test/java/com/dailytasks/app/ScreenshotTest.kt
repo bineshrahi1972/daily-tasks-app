@@ -4,6 +4,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.dailytasks.app.ui.AppTheme
 import com.dailytasks.app.ui.BoardScreen
@@ -98,5 +99,13 @@ class ScreenshotTest {
         val vm = MainViewModel(ApplicationProvider.getApplicationContext())
         compose.setContent { AppTheme { SettingsScreen(vm) {} } }
         compose.onRoot().captureRoboImage("../../screens/settings.png")
+    }
+
+    @Test fun settingsDrive() {
+        val vm = MainViewModel(ApplicationProvider.getApplicationContext())
+        vm.updateSettings { it.copy(driveUri = "content://x/y", driveName = "daily-lists-backup.json in Google Drive", driveLast = 1766100000000L) }
+        compose.setContent { AppTheme { SettingsScreen(vm) {} } }
+        compose.onNodeWithText("Restore from Drive").performScrollTo()
+        compose.onRoot().captureRoboImage("../../screens/settings-drive.png")
     }
 }

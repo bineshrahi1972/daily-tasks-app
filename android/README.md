@@ -2,7 +2,7 @@
 
 Thin, colourful lists over your own background photo.
 
-**Install:** copy `release/DailyLists-1.4.apk` to your phone and open it (allow "install unknown apps").
+**Install:** copy `release/DailyLists-1.5.apk` to your phone and open it (allow "install unknown apps").
 
 ## Features
 - Several lists side by side (swipe left/right): **Shopping** lists and **Tasks** lists, `+` to add more
@@ -18,12 +18,16 @@ Thin, colourful lists over your own background photo.
 - Scan a paper list with the camera: each line becomes a shopping item or a task (Gemini reads handwriting; on-phone reader as fallback)
 - Skips duplicates: an item already on the list isn't added again (a ticked one is moved back up)
 - Backup: save, send (email/Drive/chat) and restore; API keys are never included
+- **Google Drive backup:** Settings → Google Drive backup → Connect, pick a folder in your Drive. The app keeps `daily-lists-backup.json` there up to date (automatic after changes, or Back up now) and can restore from it
 - Print any list or all lists, or save as PDF (sample: screens/print-sample.pdf)
 - English only
 
 ## Scanning paper lists
 Settings → Scanning paper lists → paste a Gemini API key (free from aistudio.google.com) for good
 handwriting reading. Without a key the phone's own text reader is used. The key stays on the phone.
+
+## Website version
+The same app as a web page is in [`/web`](../web/README.md). Backups (file or Google Drive) work in both.
 
 ## Build
 ```

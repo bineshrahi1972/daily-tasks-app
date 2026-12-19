@@ -27,6 +27,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.CloudDone
+import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.Restore
@@ -170,6 +173,53 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                         value = s.geminiModel, onValueChange = { m -> vm.updateSettings { it.copy(geminiModel = m) } },
                         label = { Text("Model") }, singleLine = true, modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
                     )
+                }
+
+                Card("Google Drive backup") {
+                    val driveLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+                        if (uri != null) vm.connectDrive(uri)
+                    }
+                    if (s.driveUri == null) {
+                        Text(
+                            "Keep a copy of all your lists in your own Google Drive. Tap Connect, choose \"Drive\" " +
+                                "in the menu, pick a folder and tap Save. The app then updates that file by itself.",
+                            fontSize = 13.sp, color = Muted,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        FilledTonalButton(onClick = { driveLauncher.launch("daily-lists-backup.json") }) {
+                            Icon(Icons.Outlined.CloudUpload, null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp)); Text("Connect Google Drive")
+                        }
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.CloudDone, null, tint = Color(0xFF16A34A), modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Column(Modifier.weight(1f)) {
+                                Text(s.driveName, fontSize = 14.sp, color = InkDark, fontWeight = FontWeight.Medium)
+                                Text(
+                                    if (s.driveLast > 0) "Last backup: " + java.text.DateFormat.getDateTimeInstance(
+                                        java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(s.driveLast))
+                                    else "Not backed up yet",
+                                    fontSize = 12.sp, color = Muted,
+                                )
+                            }
+                        }
+                        SwitchRow("Back up automatically after changes", s.driveAuto) { v ->
+                            vm.updateSettings { it.copy(driveAuto = v) }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            FilledTonalButton(onClick = { vm.backupToDrive() }) {
+                                Icon(Icons.Outlined.CloudUpload, null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp)); Text("Back up now")
+                            }
+                            OutlinedButton(onClick = { vm.restoreFromDrive() }) {
+                                Icon(Icons.Outlined.CloudDownload, null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp)); Text("Restore from Drive")
+                            }
+                            androidx.compose.material3.TextButton(onClick = { vm.disconnectDrive() }) { Text("Disconnect") }
+                        }
+                    }
                 }
 
                 Card("Backup & print") {

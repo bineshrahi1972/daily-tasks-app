@@ -1,0 +1,10 @@
+{
+  "name": "Daily Lists",
+  "short_name": "Lists",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0B1E3F",
+  "theme_color": "#0B1E3F",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

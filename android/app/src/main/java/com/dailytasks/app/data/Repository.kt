@@ -93,6 +93,10 @@ private fun settingsToJson(s: Settings) = JSONObject().apply {
     put("splitVoice", s.splitVoice)
     put("fillColor", s.fillColor)
     put("darkMode", s.darkMode ?: JSONObject.NULL)
+    put("driveUri", s.driveUri ?: JSONObject.NULL)
+    put("driveName", s.driveName)
+    put("driveAuto", s.driveAuto)
+    put("driveLast", s.driveLast)
 }
 
 private fun settingsFromJson(j: JSONObject): Settings {
@@ -111,6 +115,10 @@ private fun settingsFromJson(j: JSONObject): Settings {
         splitVoice = j.optBoolean("splitVoice", d.splitVoice),
         fillColor = j.optBoolean("fillColor", d.fillColor),
         darkMode = if (j.has("darkMode") && !j.isNull("darkMode")) j.getBoolean("darkMode") else null,
+        driveUri = j.optStr("driveUri").ifEmpty { null },
+        driveName = j.optStr("driveName"),
+        driveAuto = j.optBoolean("driveAuto", d.driveAuto),
+        driveLast = j.optLong("driveLast"),
     )
 }
 
